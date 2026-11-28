@@ -20,6 +20,7 @@ function render(
   variants: VariantRow[],
   axis: string | null,
   extra: Record<string, unknown> = {},
+  props: { isCustomPickle?: boolean } = {},
 ) {
   const form = {
     options: axis ? [{ name: axis, values: "3 kg, 5 kg" }] : [],
@@ -35,11 +36,14 @@ function render(
       canDisableAxis: false,
     },
     variantIssues: {},
+    skuPrefix: "TURSU",
     fieldErrors: {},
     trackInventory: true,
     ...extra,
   };
-  return renderToStaticMarkup(createElement(ProductVariantsList, { form }));
+  return renderToStaticMarkup(
+    createElement(ProductVariantsList, { form, ...props }),
+  );
 }
 
 describe("ProductVariantsList", () => {
@@ -84,7 +88,7 @@ describe("ProductVariantsList", () => {
     expect(html).toContain("+ 10 kg");
   });
 
-  it("pasif varyantı belirgin gösterir ve yeniden satışa alma sunar", () => {
+  it("pasif varyantı belirgin gösterir, yeniden satışa alma ve silme sunar", () => {
     const html = render(
       [sized[0]!, { ...sized[1]!, isActive: false }],
       "Boyut",
@@ -93,9 +97,17 @@ describe("ProductVariantsList", () => {
     expect(html).toContain("Yeniden satışa al");
   });
 
-  it("tek aktif varyantın kaldırma düğmesini kapatır", () => {
+  it("birden fazla varyant varken Sil açık, her satırda Satışı durdur vardır", () => {
+    const html = render(sized, "Boyut");
+    expect(html.match(/>Sil<\/button>/g)).toHaveLength(2);
+    expect(html).not.toMatch(/<button[^>]*\sdisabled=""[^>]*>Sil<\/button>/);
+    expect(html.match(/Satışı durdur/g)).toHaveLength(2);
+    expect(html).toContain("Silinen varyant, kaydedince kalıcı olarak kalkar");
+  });
+
+  it("tek varyant kaldıysa Sil kapalıdır (en az bir varyant gerekir)", () => {
     const html = render([sized[0]!], "Boyut");
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Satıştan kaldır<\/button>/);
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>Sil<\/button>/);
   });
 
   it("tek fiyatlı üründe tek alan seti ve boyut ekleme düğmesi gösterir", () => {
@@ -124,5 +136,49 @@ describe("ProductVariantsList", () => {
       fieldErrors: { "variants.0.sku": "SKU tekrar ediyor" },
     });
     expect(html).toContain("SKU tekrar ediyor");
+  });
+
+  describe("özel bidon ürünü", () => {
+    const bidon = [
+      row({
+        id: "a",
+        sku: "KTY-3",
+        price: "249.90",
+        stockQuantity: "150",
+        optionValues: { Boyut: "3 kg bidon" },
+      }),
+      row({
+        id: "b",
+        sku: "KTY-5",
+        price: "379.90",
+        stockQuantity: "150",
+        optionValues: { Boyut: "5 kg bidon" },
+      }),
+    ];
+
+    it("bidon başlığı, bidon boyutları ve ağırlık katsayısını gösterir", () => {
+      const html = render(bidon, "Boyut", {}, { isCustomPickle: true });
+      expect(html).toContain("Bidon boyutları ve taban fiyatlar");
+      expect(html).toContain("+ 1 kg kavanoz");
+      expect(html).toContain("✓ 3 kg bidon");
+      expect(html).toContain("3 kg · malzeme katsayısı 3x");
+      expect(html).toContain("5 kg · malzeme katsayısı 5x");
+      expect(html).not.toContain("Hızlı ekle: ✓ 500 g");
+    });
+
+    it("ağırlığı okunamayan adı uyarır", () => {
+      const html = render(
+        [row({ id: "x", optionValues: { Boyut: "Büyük" } })],
+        "Boyut",
+        {},
+        { isCustomPickle: true },
+      );
+      expect(html).toContain("Ağırlık okunamadı (1 kg sayılır)");
+    });
+
+    it("normal üründe bidon açıklaması çıkmaz", () => {
+      const html = render(sized, "Boyut");
+      expect(html).not.toContain("malzeme katsayısı");
+    });
   });
 });

@@ -9,14 +9,23 @@ import type {
 import { generateCombinations } from "@/modules/admin/catalog/product.schema";
 import { saveProductAction } from "./actions";
 import {
+  invalidMessage,
+  tabsWithErrors,
+  validateBasics,
+  type ProductTab,
+} from "./product-form-errors";
+import {
   addRow,
   baseSkuFrom,
   canDisableAxis,
+  defaultVariantRow,
   disableAxis,
   enableAxis,
+  fillMissingSkus,
   removeRow,
   renameAxis,
   setRowValue,
+  skuForValue,
   validateRows,
   type OptionRow,
   type RowIssues,
@@ -78,12 +87,15 @@ export interface UseProductFormProps {
   product?: EditableProduct;
   references: FormReferences;
   mode: "create" | "edit";
+  /** Kaydetme hatalı alanlar yüzünden durunca ilk hatalı sekme bildirilir. */
+  onInvalid?: (tab: ProductTab) => void;
 }
 
 export function useProductForm({
   product,
   references,
   mode,
+  onInvalid,
 }: UseProductFormProps) {
   const initial = product ?? emptyProduct;
   const router = useRouter();
@@ -118,17 +130,19 @@ export function useProductForm({
   const [options, setOptions] = useState<OptionRow[]>(
     initial.options.map((o) => ({ name: o.name, values: o.values.join(", ") })),
   );
-  const [variants, setVariants] = useState<VariantRow[]>(
-    initial.variants.map((v) => ({
-      id: v.id,
-      sku: v.sku,
-      barcode: v.barcode ?? "",
-      price: v.price,
-      compareAtPrice: v.compareAtPrice ?? "",
-      stockQuantity: String(v.stockQuantity),
-      isActive: v.isActive,
-      optionValues: v.optionValues,
-    })),
+  const [variants, setVariants] = useState<VariantRow[]>(() =>
+    initial.variants.length === 0
+      ? [defaultVariantRow()]
+      : initial.variants.map((v) => ({
+          id: v.id,
+          sku: v.sku,
+          barcode: v.barcode ?? "",
+          price: v.price,
+          compareAtPrice: v.compareAtPrice ?? "",
+          stockQuantity: String(v.stockQuantity),
+          isActive: v.isActive,
+          optionValues: v.optionValues,
+        })),
   );
   const [images, setImages] = useState<ImageRow[]>(
     initial.images.map((image) => ({
@@ -186,10 +200,7 @@ export function useProductForm({
    */
   function generateVariants() {
     const combos = generateCombinations(parsedOptions);
-    const baseSku = (slug || name || "URUN")
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .slice(0, 24);
+    const generatedBase = baseSkuFrom(slug, name);
 
     setVariants((current) => {
       const existing = new Map(
@@ -202,10 +213,11 @@ export function useProductForm({
         if (found) return { ...found, optionValues: combo };
 
         const suffix = Object.values(combo)
-          .map((value) => value.toUpperCase().replace(/[^A-Z0-9]+/g, ""))
+          .map((value) => skuForValue("", value).replace(/^-/, ""))
+          .filter(Boolean)
           .join("-");
         return {
-          sku: suffix ? `${baseSku}-${suffix}` : baseSku,
+          sku: suffix ? `${generatedBase}-${suffix}` : generatedBase,
           barcode: "",
           price: basePrice,
           compareAtPrice: "",
@@ -217,9 +229,24 @@ export function useProductForm({
     });
   }
 
-  /** Sade varyant düzenleyicisi: özel bidon ürünü ve çok eksenli ürünler eski düzenleyiciyi kullanır. */
-  const simpleVariants =
-    options.length <= 1 && product?.slug !== "kendi-tursunu-yap";
+  /** Alan düzenlenince o alanın eski hata işareti kalkar (kaydedince yeniden denetlenir). */
+  function clearFieldError(key: string) {
+    setFieldErrors((current) => {
+      if (!(key in current)) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+  function clearing<T>(setter: (value: T) => void, key: string) {
+    return (value: T) => {
+      setter(value);
+      clearFieldError(key);
+    };
+  }
+
+  /** Sade varyant düzenleyicisi; yalnızca 2+ seçenek eksenli ürünler eski düzenleyiciyi kullanır. */
+  const simpleVariants = options.length <= 1;
   const [variantIssues, setVariantIssues] = useState<Record<number, RowIssues>>(
     {},
   );
@@ -230,6 +257,13 @@ export function useProductForm({
     setOptions(next.options);
     setVariants(next.variants);
     setVariantIssues({});
+    setFieldErrors((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(
+          ([key]) => !key.startsWith("variants") && !key.startsWith("options"),
+        ),
+      ),
+    );
   }
 
   const variantEditor = {
@@ -251,6 +285,9 @@ export function useProductForm({
       rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
     );
     // Düzenlenen alanın eski hata işareti kalkar (yeniden kaydedince tekrar denetlenir).
+    for (const field of ["price", "compareAtPrice", "stockQuantity", "sku"]) {
+      if (field in patch) clearFieldError(`variants.${index}.${field}`);
+    }
     setVariantIssues((current) => {
       const issues = current[index];
       if (!issues) return current;
@@ -276,15 +313,27 @@ export function useProductForm({
     setError(null);
     setSaved(false);
 
+    // İstemci denetimi: temel alanlar ve (sade düzenleyicideki) varyantlar birlikte
+    // kontrol edilir; hepsi tek mesajda, hangi sekmede olduğuyla bildirilir.
+    let submitVariants = variants;
+    const basicErrors = validateBasics({ name, categoryId });
+    let issues: Record<number, RowIssues> = {};
     if (simpleVariants) {
-      const issues = validateRows({ options, variants });
-      setVariantIssues(issues);
-      if (Object.keys(issues).length > 0) {
-        setError(
-          "Varyantlarda eksik veya hatalı alan var. Kırmızı işaretli alanları düzeltin.",
-        );
-        return;
-      }
+      // SKU girilmediyse ürün adından önerilir (tek alan eksikliği yüzünden kayıt düşmesin).
+      const filled = fillMissingSkus({ options, variants }, baseSku);
+      // Üretilen SKU yalnızca bu kayıtta kullanılır (ekranda dondurulmaz): ürün adı
+      // sonradan değişirse öneri de güncel adla yeniden üretilir.
+      submitVariants = filled.variants;
+      issues = validateRows(filled);
+    }
+    setVariantIssues(issues);
+    const hasVariantIssues = Object.keys(issues).length > 0;
+    if (Object.keys(basicErrors).length > 0 || hasVariantIssues) {
+      setFieldErrors(basicErrors);
+      const tabs = tabsWithErrors(basicErrors, hasVariantIssues);
+      setError(invalidMessage(tabs));
+      if (tabs[0]) onInvalid?.(tabs[0]);
+      return;
     }
 
     const payload = {
@@ -306,7 +355,7 @@ export function useProductForm({
       shelfLife,
       attributeValueIds,
       options: parsedOptions,
-      variants: variants.map((variant) => ({
+      variants: submitVariants.map((variant) => ({
         id: variant.id,
         sku: variant.sku,
         barcode: variant.barcode,
@@ -335,8 +384,15 @@ export function useProductForm({
         payload,
       );
       if (!result.ok) {
-        setError(result.error ?? "Kaydedilemedi");
-        setFieldErrors(result.fieldErrors ?? {});
+        const serverErrors = result.fieldErrors ?? {};
+        const tabs = tabsWithErrors(serverErrors);
+        setError(
+          tabs.length > 0
+            ? invalidMessage(tabs, result.error)
+            : (result.error ?? "Kaydedilemedi"),
+        );
+        setFieldErrors(serverErrors);
+        if (tabs[0]) onInvalid?.(tabs[0]);
         return;
       }
 
@@ -364,37 +420,37 @@ export function useProductForm({
     fieldErrors,
     saved,
     name,
-    setName,
+    setName: clearing(setName, "name"),
     slug,
-    setSlug,
+    setSlug: clearing(setSlug, "slug"),
     description,
-    setDescription,
+    setDescription: clearing(setDescription, "description"),
     status,
-    setStatus,
+    setStatus: clearing(setStatus, "status"),
     categoryId,
-    setCategoryId,
+    setCategoryId: clearing(setCategoryId, "categoryId"),
     brandId,
-    setBrandId,
+    setBrandId: clearing(setBrandId, "brandId"),
     taxRate,
-    setTaxRate,
+    setTaxRate: clearing(setTaxRate, "taxRate"),
     trackInventory,
     setTrackInventory,
     isFeatured,
     setIsFeatured,
     desi,
-    setDesi,
+    setDesi: clearing(setDesi, "desi"),
     weightGram,
-    setWeightGram,
+    setWeightGram: clearing(setWeightGram, "weightGram"),
     seoTitle,
-    setSeoTitle,
+    setSeoTitle: clearing(setSeoTitle, "seoTitle"),
     seoDescription,
-    setSeoDescription,
+    setSeoDescription: clearing(setSeoDescription, "seoDescription"),
     ingredients,
-    setIngredients,
+    setIngredients: clearing(setIngredients, "ingredients"),
     allergens,
-    setAllergens,
+    setAllergens: clearing(setAllergens, "allergens"),
     shelfLife,
-    setShelfLife,
+    setShelfLife: clearing(setShelfLife, "shelfLife"),
     attributeValueIds,
     toggleAttribute,
     options,
@@ -402,6 +458,7 @@ export function useProductForm({
     simpleVariants,
     variantEditor,
     variantIssues,
+    skuPrefix: baseSku,
     variants,
     updateVariant,
     generateVariants,

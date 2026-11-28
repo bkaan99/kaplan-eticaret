@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeCount,
   addRow,
   axisOf,
   baseSkuFrom,
@@ -63,9 +62,15 @@ const sized = (): VariantState => ({
 
 describe("SKU üretimi", () => {
   it("ürün adından ön ek ve değerden sonek üretir", () => {
-    expect(baseSkuFrom("", "Ev Usulü Turşu")).toBe("EV-USUL-TUR-U");
+    expect(baseSkuFrom("", "Ev Usulü Turşu")).toBe("EV-USULU-TURSU");
+    expect(baseSkuFrom("", "")).toBe("URUN");
+    expect(baseSkuFrom("ev-usulu-salatalik-tursusu-cok-uzun-ad", "")).toBe(
+      "EV-USULU-SALATALIK-TURSU",
+    );
+    expect(baseSkuFrom("", "Denetim Test Ürünü")).toBe("DENETIM-TEST-URUNU");
     expect(skuForValue("TURSU", "3 kg")).toBe("TURSU-3KG");
     expect(skuForValue("TURSU", "")).toBe("TURSU");
+    expect(skuForValue("TURSU", "Büyük Boy")).toBe("TURSU-BUYUKBOY");
   });
 });
 
@@ -133,20 +138,23 @@ describe("eksen adı", () => {
 });
 
 describe("satır kaldırma", () => {
-  it("kayıtlı varyant silinmez, satıştan kaldırılır (pasifleşir)", () => {
+  it("kayıtlı varyant da listeden çıkar (kaydedince veritabanından silinir)", () => {
     const next = removeRow(sized(), 1);
-    expect(next.variants).toHaveLength(2);
-    expect(next.variants[1]).toMatchObject({ id: "b", isActive: false });
-    expect(activeCount(next.variants)).toBe(1);
-    // Pasif satırın değeri de listede kalır; kayıtta şema bunu bekler.
-    expect(next.options[0]!.values).toBe("3 kg, 5 kg");
+    expect(next.variants).toHaveLength(1);
+    expect(next.variants[0]).toMatchObject({ id: "a" });
+    expect(next.options[0]!.values).toBe("3 kg");
   });
 
-  it("kaydedilmemiş satır tamamen çıkarılır", () => {
+  it("kaydedilmemiş satır da çıkarılır", () => {
     const withNew = addRow(sized(), BASE, "10 kg");
     const next = removeRow(withNew, 2);
     expect(next.variants).toHaveLength(2);
     expect(next.options[0]!.values).toBe("3 kg, 5 kg");
+  });
+
+  it("olmayan satırda durumu değiştirmez", () => {
+    const state = sized();
+    expect(removeRow(state, 9)).toBe(state);
   });
 });
 

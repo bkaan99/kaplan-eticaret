@@ -7,6 +7,8 @@
  * Seçenek listesi (`options`) satırlardaki değerlerden türetilir, ayrı tutulmaz.
  */
 
+import { slugify } from "@/shared/slug";
+
 export interface OptionRow {
   name: string;
   values: string;
@@ -37,20 +39,58 @@ const clean = (value: string) => value.trim();
 const sameValue = (a: string, b: string) =>
   clean(a).toLocaleLowerCase("tr-TR") === clean(b).toLocaleLowerCase("tr-TR");
 
-/** Ürün adı/slug'ından SKU öneki. */
-export function baseSkuFrom(slug: string, name: string): string {
-  return (slug || name || "URUN")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "-")
-    .slice(0, 24);
+/** Yeni ürünün başlangıçtaki tek (varsayılan) varyantı: fiyatı kullanıcı girer. */
+export function defaultVariantRow(): VariantRow {
+  return {
+    sku: "",
+    barcode: "",
+    price: "",
+    compareAtPrice: "",
+    stockQuantity: "0",
+    isActive: true,
+    optionValues: {},
+  };
 }
 
-/** Bir varyant değeri için önerilen SKU ("URUN-3KG"). */
-export function skuForValue(baseSku: string, value: string): string {
-  const suffix = clean(value)
+/** Ürün adı/slug'ından SKU öneki ("Ev Usulü Turşu" → "EV-USULU-TURSU"). */
+export function baseSkuFrom(slug: string, name: string): string {
+  const base = slugify(slug || name)
     .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, "");
+    .slice(0, 24)
+    .replace(/-+$/g, "");
+  return base || "URUN";
+}
+
+/** Bir varyant değeri için önerilen SKU ("EV-USULU-TURSU-3KG"). */
+export function skuForValue(baseSku: string, value: string): string {
+  const suffix = slugify(value).replace(/-/g, "").toUpperCase();
   return suffix ? `${baseSku}-${suffix}` : baseSku;
+}
+
+/**
+ * SKU'su boş satırlara öneri yazar (kullanıcı SKU girmediyse): tek varyantta ön ek,
+ * boyutlu üründe "ÖNEK-3KG". Dolu SKU'lara dokunmaz.
+ */
+export function fillMissingSkus(
+  state: VariantState,
+  baseSku: string,
+): VariantState {
+  const axis = axisOf(state.options);
+  if (state.variants.every((row) => row.sku.trim())) return state;
+  return {
+    ...state,
+    variants: state.variants.map((row) =>
+      row.sku.trim()
+        ? row
+        : {
+            ...row,
+            sku: skuForValue(
+              baseSku,
+              axis ? (row.optionValues[axis] ?? "") : "",
+            ),
+          },
+    ),
+  };
 }
 
 /** Tek eksenli ürünün ekseni; yoksa null. */
@@ -182,20 +222,12 @@ export function renameAxis(state: VariantState, newName: string): VariantState {
 }
 
 /**
- * Satırı kaldırır. Kayıtlı varyant silinmez (sipariş geçmişi korunur), satıştan
- * kaldırılır (pasifleşir); henüz kaydedilmemiş satır tamamen çıkarılır.
+ * Satırı listeden çıkarır. Kayıtlı bir varyantsa "Değişiklikleri kaydet" ile
+ * veritabanından da silinir (geçmiş siparişler kopya bilgilerle korunur).
+ * Silmeden geçici gizlemek için satırın `isActive` alanı kapatılır.
  */
 export function removeRow(state: VariantState, index: number): VariantState {
-  const row = state.variants[index];
-  if (!row) return state;
-  if (row.id) {
-    return withOptions(
-      state,
-      state.variants.map((item, i) =>
-        i === index ? { ...item, isActive: false } : item,
-      ),
-    );
-  }
+  if (!state.variants[index]) return state;
   return withOptions(
     state,
     state.variants.filter((_, i) => i !== index),
@@ -204,11 +236,7 @@ export function removeRow(state: VariantState, index: number): VariantState {
 
 /** Tek satır kaldıysa boyut eksenini kaldırıp tek fiyatlı ürüne döner. */
 export function canDisableAxis(state: VariantState): boolean {
-  return (
-    axisOf(state.options) !== null &&
-    state.variants.filter((row) => row.isActive).length <= 1 &&
-    state.variants.length === 1
-  );
+  return axisOf(state.options) !== null && state.variants.length === 1;
 }
 
 export function disableAxis(state: VariantState): VariantState {
@@ -217,11 +245,6 @@ export function disableAxis(state: VariantState): VariantState {
     options: [],
     variants: state.variants.map((row) => ({ ...row, optionValues: {} })),
   };
-}
-
-/** Aktif satır sayısı (kaldırılamayacak son satırı korumak için). */
-export function activeCount(variants: readonly VariantRow[]): number {
-  return variants.filter((row) => row.isActive).length;
 }
 
 const MONEY = /^\d+([.,]\d{1,2})?$/;

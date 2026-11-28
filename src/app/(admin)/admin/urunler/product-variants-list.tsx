@@ -4,16 +4,30 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { bidonWeightGram } from "@/modules/custom-pickle/custom-pickle.types";
 import { discountPercent } from "@/shared/money";
 import type { ProductFormState } from "./use-product-form";
 import {
   axisOf,
   QUICK_SIZES,
+  skuForValue,
   type RowIssues,
   type VariantRow,
 } from "./variant-rows";
 
+/** "Kendi Turşunu Yap" ürününün bidon boyutları (hızlı ekle). */
+const PICKLE_SIZES = [
+  "1 kg kavanoz",
+  "2 kg bidon",
+  "3 kg bidon",
+  "5 kg bidon",
+  "10 kg bidon",
+  "15 kg bidon",
+];
+
 interface ProductVariantsListProps {
+  /** Özel bidon ürünü: boyutlar bidon ağırlığına göre malzeme ücretini çarpar. */
+  isCustomPickle?: boolean;
   form: Pick<
     ProductFormState,
     | "options"
@@ -21,9 +35,18 @@ interface ProductVariantsListProps {
     | "updateVariant"
     | "variantEditor"
     | "variantIssues"
+    | "skuPrefix"
     | "fieldErrors"
     | "trackInventory"
   >;
+}
+
+/** Bidon adından okunan ağırlık ve malzeme ücreti katsayısı. */
+function weightHint(label: string): string {
+  const grams = bidonWeightGram(null, label);
+  if (!grams) return "Ağırlık okunamadı (1 kg sayılır)";
+  const kg = (grams / 1000).toLocaleString("tr-TR");
+  return `${kg} kg · malzeme katsayısı ${kg}x`;
 }
 
 function Labeled({
@@ -59,10 +82,12 @@ function PriceFields({
   issues,
   serverErrors,
   trackInventory,
+  skuPlaceholder,
   onChange,
 }: {
   row: VariantRow;
   index: number;
+  skuPlaceholder: string;
   issues: RowIssues | undefined;
   serverErrors: Record<string, string>;
   trackInventory: boolean;
@@ -130,9 +155,14 @@ function PriceFields({
           onChange={(event) => onChange({ stockQuantity: event.target.value })}
         />
       </Labeled>
-      <Labeled label="SKU" error={skuError}>
+      <Labeled
+        label="SKU"
+        hint={row.sku ? undefined : "Boş bırakırsanız otomatik verilir"}
+        error={skuError}
+      >
         <Input
           value={row.sku}
+          placeholder={skuPlaceholder}
           className={`h-10 font-mono text-xs ${invalid(skuError)}`}
           onChange={(event) => onChange({ sku: event.target.value })}
         />
@@ -141,7 +171,10 @@ function PriceFields({
   );
 }
 
-export function ProductVariantsList({ form }: ProductVariantsListProps) {
+export function ProductVariantsList({
+  form,
+  isCustomPickle = false,
+}: ProductVariantsListProps) {
   const { options, variants, updateVariant, variantEditor, variantIssues } =
     form;
   const axis = axisOf(options);
@@ -167,6 +200,7 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
               <PriceFields
                 row={row}
                 index={0}
+                skuPlaceholder={skuForValue(form.skuPrefix, "")}
                 issues={variantIssues[0]}
                 serverErrors={serverErrors}
                 trackInventory={form.trackInventory}
@@ -207,11 +241,22 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
     <Card>
       <CardHeader className="gap-3">
         <div>
-          <CardTitle className="text-base font-bold">Varyantlar</CardTitle>
+          <CardTitle className="text-base font-bold">
+            {isCustomPickle
+              ? "Bidon boyutları ve taban fiyatlar"
+              : "Varyantlar"}
+          </CardTitle>
           <p className="mt-0.5 text-xs text-slate-500">
-            Her satır bir varyanttır ve kendi fiyatı vardır. Kaydedince müşteri
-            ürün sayfasında boyutu seçer, fiyat seçime göre değişir.
+            {isCustomPickle
+              ? "Her satır bir bidon boyutudur. Fiyat, o boyuttaki boş bidonun taban tutarıdır; malzemelerin kilo başı ücreti bidon ağırlığıyla çarpılıp eklenir."
+              : "Her satır bir varyanttır ve kendi fiyatı vardır. Kaydedince müşteri ürün sayfasında boyutu seçer, fiyat seçime göre değişir."}
           </p>
+          {isCustomPickle ? (
+            <p className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
+              Örnek: 5 kg bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret. Boyut adını
+              &quot;5 kg bidon&quot; veya &quot;1 kg kavanoz&quot; yazın.
+            </p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex w-44 flex-col gap-1">
@@ -229,7 +274,7 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
             <span className="text-[11px] font-semibold text-slate-500">
               Hızlı ekle:
             </span>
-            {QUICK_SIZES.map((size) => {
+            {(isCustomPickle ? PICKLE_SIZES : QUICK_SIZES).map((size) => {
               const exists = existingValues.has(size.toLowerCase());
               return (
                 <button
@@ -256,8 +301,6 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
             issues?.value ??
             serverErrors[`variants.${index}.optionValues.${axis}`] ??
             serverErrors[`variants.${index}`];
-          const saved = Boolean(row.id);
-
           return (
             <div
               key={row.id ?? `new-${index}`}
@@ -279,7 +322,17 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
                   ) : null}
                 </div>
                 <div className="flex items-center gap-1">
-                  {!row.isActive ? (
+                  {row.isActive ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      title="Silmeden, satıştan geçici olarak kaldırır"
+                      onClick={() => updateVariant(index, { isActive: false })}
+                    >
+                      Satışı durdur
+                    </Button>
+                  ) : (
                     <Button
                       type="button"
                       variant="outline"
@@ -288,30 +341,35 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
                     >
                       Yeniden satışa al
                     </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                      title={
-                        saved
-                          ? "Kayıtlı varyant silinmez, satıştan kaldırılır; sipariş geçmişi korunur"
-                          : "Satırı sil"
-                      }
-                      onClick={() => variantEditor.removeRow(index)}
-                      disabled={
-                        variants.filter((item) => item.isActive).length <= 1
-                      }
-                    >
-                      {saved ? "Satıştan kaldır" : "Sil"}
-                    </Button>
                   )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    title={
+                      variants.length <= 1
+                        ? "Son varyant silinemez; tek fiyata dönmek için aşağıdaki bağlantıyı kullanın"
+                        : "Varyantı siler (Değişiklikleri kaydet'e basınca kalıcı olur)"
+                    }
+                    onClick={() => variantEditor.removeRow(index)}
+                    disabled={variants.length <= 1}
+                  >
+                    Sil
+                  </Button>
                 </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1.3fr_0.8fr_1.2fr]">
-                <Labeled label={axis} error={valueError}>
+                <Labeled
+                  label={axis}
+                  error={valueError}
+                  hint={
+                    isCustomPickle && value.trim()
+                      ? weightHint(value)
+                      : undefined
+                  }
+                >
                   <Input
                     value={value}
                     placeholder="3 kg"
@@ -328,6 +386,7 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
                 <PriceFields
                   row={row}
                   index={index}
+                  skuPlaceholder={skuForValue(form.skuPrefix, value)}
                   issues={issues}
                   serverErrors={serverErrors}
                   trackInventory={form.trackInventory}
@@ -358,6 +417,12 @@ export function ProductVariantsList({ form }: ProductVariantsListProps) {
           >
             + Varyant ekle
           </Button>
+          {variants.length > 1 ? (
+            <span className="text-[11px] text-slate-400">
+              Silinen varyant, kaydedince kalıcı olarak kalkar. Geçmiş
+              siparişler etkilenmez.
+            </span>
+          ) : null}
           {variantEditor.canDisableAxis ? (
             <button
               type="button"

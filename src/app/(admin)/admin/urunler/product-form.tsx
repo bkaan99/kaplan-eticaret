@@ -14,6 +14,7 @@ import { ProductMediaSection } from "./product-media-section";
 import { ProductSeoSection } from "./product-seo-section";
 import { ProductVariantsList } from "./product-variants-list";
 import { ProductVariantsSection } from "./product-variants-section";
+import { tabsWithErrors } from "./product-form-errors";
 import { useProductForm } from "./use-product-form";
 
 const STATUS_LABELS = {
@@ -78,7 +79,16 @@ export function ProductForm({
   const [activeTab, setActiveTab] = useState<string>(defaultTab);
   const isModal = layout === "modal";
 
-  const form = useProductForm({ product, references, mode });
+  const form = useProductForm({
+    product,
+    references,
+    mode,
+    onInvalid: setActiveTab,
+  });
+  const errorTabs = tabsWithErrors(
+    form.fieldErrors,
+    Object.keys(form.variantIssues).length > 0,
+  );
 
   const tabs = isCustomPickle
     ? [
@@ -244,6 +254,13 @@ export function ProductForm({
                 <TabIcon name={tab.icon} />
               </span>
               <span>{tab.label}</span>
+              {errorTabs.includes(tab.id as (typeof errorTabs)[number]) ? (
+                <span
+                  role="img"
+                  aria-label="Bu sekmede hata var"
+                  className="size-2 rounded-full bg-rose-500"
+                />
+              ) : null}
               {tab.badge && (
                 <span
                   className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${
@@ -264,7 +281,7 @@ export function ProductForm({
       <div className="mt-1">
         {activeTab === "variants" &&
           (form.simpleVariants ? (
-            <ProductVariantsList form={form} />
+            <ProductVariantsList form={form} isCustomPickle={isCustomPickle} />
           ) : (
             <ProductVariantsSection
               options={form.options}
