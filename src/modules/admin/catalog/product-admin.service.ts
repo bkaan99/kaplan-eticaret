@@ -54,8 +54,27 @@ export class ProductAdminService {
     return product;
   }
 
+  /** SKU çakışmasını kayıttan önce alan hatası olarak bildirir (ham veritabanı hatası yerine). */
+  private async assertSkusFree(
+    productId: string | null,
+    input: ProductInput,
+  ): Promise<void> {
+    const conflicts = await this.products.skuConflicts(
+      productId,
+      input.variants.map((variant) => ({ id: variant.id, sku: variant.sku })),
+    );
+    const entries = Object.entries(conflicts);
+    if (entries.length === 0) return;
+    throw new ProductValidationError(
+      Object.fromEntries(
+        entries.map(([index, message]) => [`variants.${index}.sku`, message]),
+      ),
+    );
+  }
+
   async create(raw: unknown, actor: Actor): Promise<string> {
     const input = this.parse(raw);
+    await this.assertSkusFree(null, input);
     const slug = await this.resolveSlug(input);
 
     const id = await this.products.create(input, slug);
@@ -73,6 +92,7 @@ export class ProductAdminService {
   async update(id: string, raw: unknown, actor: Actor): Promise<void> {
     const input = this.parse(raw);
     const before = await this.get(id);
+    await this.assertSkusFree(id, input);
 
     const requestedSlug = input.slug?.trim()
       ? slugify(input.slug)

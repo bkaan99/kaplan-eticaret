@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/db";
 import { createTestDb, type TestDb } from "../../../../tests/support/test-db";
-import { makeCategory } from "../../../../tests/support/factories";
+import { makeCategory, makeOrder } from "../../../../tests/support/factories";
 import { D1CatalogRepository } from "../../catalog/catalog.repository";
 import { D1ProductAdminRepository } from "./product-admin.repository";
+import { orderItem } from "@/db";
+import { eq } from "drizzle-orm";
 import { productInputSchema, type ProductInput } from "./product.schema";
 
 describe("D1ProductAdminRepository", () => {
@@ -89,7 +91,7 @@ describe("D1ProductAdminRepository", () => {
     });
   });
 
-  it("güncellemede mevcut varyantı korur, yenisini ekler, listede olmayanı pasifleştirir", async () => {
+  it("güncellemede mevcut varyantı korur, yenisini ekler, listede olmayanı siler", async () => {
     const prefix = nextPrefix();
     const id = await repo.create(build({}, prefix), `admin-guncelle-${tag}`);
     const created = await repo.findForEdit(id);
@@ -134,8 +136,8 @@ describe("D1ProductAdminRepository", () => {
       stockQuantity: 2,
       isActive: true,
     });
-    // Listeden çıkarılan varyant silinmez, pasifleşir.
-    expect(bySku.get(`${prefix}-BM`)).toMatchObject({ isActive: false });
+    // Listeden çıkarılan varyant gerçekten silinir.
+    expect(bySku.get(`${prefix}-BM`)).toBeUndefined();
     expect(product!.options[0]!.values).toContain("Kırmızı");
     expect(product!.images).toHaveLength(0);
   });
@@ -303,6 +305,134 @@ describe("D1ProductAdminRepository", () => {
       );
       expect(detail!.variants).toHaveLength(1);
       expect(detail!.options[0]!.values.map((v) => v.value)).toEqual(["3 kg"]);
+    });
+
+    it("varyant silinince geçmiş sipariş korunur (kopya bilgiler kalır, bağlantı boşalır)", async () => {
+      const prefix = nextPrefix();
+      const slug = `boyut-${tag}-4`;
+      const id = await repo.create(sizes(prefix), slug);
+      const created = await repo.findForEdit(id);
+      const three = created!.variants.find((v) => v.sku === `${prefix}-3KG`)!;
+      const five = created!.variants.find((v) => v.sku === `${prefix}-5KG`)!;
+
+      const orderId = await makeOrder(
+        db,
+        {
+          guestEmail: `siparis-${tag}@example.com`,
+          status: "DELIVERED",
+          paymentStatus: "PAID",
+          subtotal: "379.90",
+          grandTotal: "379.90",
+          shippingAddress: {},
+          billingAddress: {},
+        },
+        [
+          {
+            variantId: five.id,
+            productName: "Boyutlu Ürün",
+            variantName: "5 kg",
+            sku: `${prefix}-5KG`,
+            unitPrice: "379.90",
+            taxRate: "20.00",
+            quantity: 1,
+            lineTotal: "379.90",
+          },
+        ],
+      );
+
+      // 5 kg listeden çıkarılır ve kaydedilir.
+      await repo.update(
+        id,
+        sizes(prefix, {
+          options: [{ name: "Boyut", values: ["3 kg"] }],
+          variants: [
+            {
+              id: three.id,
+              sku: three.sku,
+              price: "249.90",
+              stockQuantity: 10,
+              optionValues: { Boyut: "3 kg" },
+            },
+          ],
+        }),
+        slug,
+      );
+
+      const edit = await repo.findForEdit(id);
+      expect(edit!.variants.map((v) => v.sku)).toEqual([`${prefix}-3KG`]);
+
+      const [item] = await db
+        .select()
+        .from(orderItem)
+        .where(eq(orderItem.orderId, orderId));
+      expect(item).toMatchObject({
+        variantId: null,
+        productName: "Boyutlu Ürün",
+        variantName: "5 kg",
+        sku: `${prefix}-5KG`,
+      });
+      expect(item!.unitPrice.toFixed(2)).toBe("379.90");
+    });
+
+    it("silinen varyantın SKU'su aynı kayıtta yeniden kullanılabilir", async () => {
+      const prefix = nextPrefix();
+      const slug = `boyut-${tag}-5`;
+      const id = await repo.create(sizes(prefix), slug);
+      const created = await repo.findForEdit(id);
+      const three = created!.variants.find((v) => v.sku === `${prefix}-3KG`)!;
+
+      // 5 kg silinir, aynı SKU ile yeni bir 5 kg satırı eklenir.
+      await repo.update(
+        id,
+        sizes(prefix, {
+          variants: [
+            {
+              id: three.id,
+              sku: three.sku,
+              price: "249.90",
+              stockQuantity: 10,
+              optionValues: { Boyut: "3 kg" },
+            },
+            {
+              sku: `${prefix}-5KG`,
+              price: "399.90",
+              stockQuantity: 2,
+              optionValues: { Boyut: "5 kg" },
+            },
+          ],
+        }),
+        slug,
+      );
+
+      const edit = await repo.findForEdit(id);
+      const five = edit!.variants.find((v) => v.sku === `${prefix}-5KG`);
+      expect(five).toMatchObject({ price: "399.90", stockQuantity: 2 });
+      expect(edit!.variants).toHaveLength(2);
+    });
+
+    it("SKU çakışmasını bildirir; silinecek kendi varyantını çakışma saymaz", async () => {
+      const prefix = nextPrefix();
+      const other = nextPrefix();
+      await repo.create(sizes(other), `boyut-${tag}-6`);
+      const id = await repo.create(sizes(prefix), `boyut-${tag}-7`);
+      const created = await repo.findForEdit(id);
+      const three = created!.variants.find((v) => v.sku === `${prefix}-3KG`)!;
+
+      // Başka ürünün SKU'su
+      const clash = await repo.skuConflicts(id, [
+        { id: three.id, sku: `${other}-3KG` },
+      ]);
+      expect(clash[0]).toBe("Bu SKU başka bir üründe kullanılıyor");
+
+      // Kendi (kalan) varyantının SKU'su çakışma değil
+      expect(
+        await repo.skuConflicts(id, [{ id: three.id, sku: three.sku }]),
+      ).toEqual({});
+
+      // Kaydedilirken silinecek kendi 5 kg varyantının SKU'su serbesttir
+      expect(await repo.skuConflicts(id, [{ sku: `${prefix}-5KG` }])).toEqual(
+        {},
+      );
     });
   });
 });

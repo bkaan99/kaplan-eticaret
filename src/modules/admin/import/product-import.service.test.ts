@@ -27,6 +27,9 @@ class FakeProducts implements ProductAdminRepository {
   async slugTaken() {
     return false;
   }
+  async skuConflicts() {
+    return {};
+  }
   async create(input: ProductInput, slug: string) {
     this.created.push({ input, slug });
     return `p${this.created.length}`;

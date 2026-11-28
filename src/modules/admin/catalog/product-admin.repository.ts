@@ -6,6 +6,7 @@ import {
   eq,
   exists,
   ne,
+  inArray,
   notInArray,
   or,
 } from "drizzle-orm";
@@ -128,6 +129,14 @@ export interface ProductAdminRepository {
   findForEdit(id: string): Promise<EditableProduct | null>;
   references(): Promise<FormReferences>;
   slugTaken(slug: string, excludeId?: string): Promise<boolean>;
+  /**
+   * SKU çakışmaları: varyant sırası → hata mesajı. SKU'lar tüm ürünlerde benzersizdir;
+   * bu ürünün kaydedilirken silinecek varyantlarının SKU'su çakışma sayılmaz.
+   */
+  skuConflicts(
+    productId: string | null,
+    variants: { id?: string; sku: string }[],
+  ): Promise<Record<number, string>>;
   create(input: ProductInput, slug: string): Promise<string>;
   update(id: string, input: ProductInput, slug: string): Promise<void>;
   addRedirect(fromPath: string, toPath: string): Promise<void>;
@@ -390,6 +399,41 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
     };
   }
 
+  async skuConflicts(
+    productId: string | null,
+    variants: { id?: string; sku: string }[],
+  ): Promise<Record<number, string>> {
+    const skus = [...new Set(variants.map((variant) => variant.sku))];
+    if (skus.length === 0) return {};
+
+    const rows = await this.db()
+      .select({
+        id: productVariant.id,
+        sku: productVariant.sku,
+        productId: productVariant.productId,
+      })
+      .from(productVariant)
+      .where(inArray(productVariant.sku, skus));
+
+    const kept = new Set(variants.flatMap((v) => (v.id ? [v.id] : [])));
+    const conflicts: Record<number, string> = {};
+    variants.forEach((variant, index) => {
+      const clash = rows.find(
+        (row) =>
+          row.sku === variant.sku &&
+          row.id !== variant.id &&
+          // Bu ürünün kaydedilirken silinecek varyantı SKU'yu serbest bırakır.
+          !(productId && row.productId === productId && !kept.has(row.id)),
+      );
+      if (!clash) return;
+      conflicts[index] =
+        productId && clash.productId === productId
+          ? "Bu SKU bu ürünün başka bir varyantında kullanılıyor"
+          : "Bu SKU başka bir üründe kullanılıyor";
+    });
+    return conflicts;
+  }
+
   async slugTaken(slug: string, excludeId?: string): Promise<boolean> {
     const [found] = await this.db()
       .select({ id: product.id })
@@ -478,9 +522,9 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
   }
 
   /**
-   * Seçenekleri ekler (silmez), varyantları günceller/oluşturur, listede
-   * olmayan varyantları pasifleştirir (sipariş geçmişi korunur) ve görselleri
-   * baştan yazar. Kimlikler uygulamada üretildiği için tüm yazma işlemleri tek batch'tedir.
+   * Seçenekleri ekler (silmez), listede olmayan varyantları siler (sipariş geçmişi
+   * sipariş kalemlerindeki kopya bilgilerle korunur), varyantları günceller/oluşturur
+   * ve görselleri baştan yazar. Kimlikler uygulamada üretildiği için tüm yazma işlemleri tek batch'tedir.
    */
   private syncOps(
     db: Db,
@@ -494,6 +538,26 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
   ): BatchOps {
     const ops: BatchOps = [];
     const valueIds = new Map<string, string>(); // "Seçenek\u0000Değer" → id
+
+    // Listede olmayan varyantlar GERÇEKTEN silinir (ilişkili kayıtlar veritabanı
+    // kurallarıyla temizlenir: sepet satırı, rezervasyon, fiyat kademeleri silinir;
+    // sipariş kalemleri korunur, yalnızca varyant bağlantısı boşalır). Silme eklemelerden
+    // ÖNCE yapılır ki silinen varyantın SKU'su aynı kayıtta yeniden kullanılabilsin.
+    const keepExisting = input.variants.flatMap((variant) =>
+      variant.id ? [variant.id] : [],
+    );
+    ops.push(
+      db
+        .delete(productVariant)
+        .where(
+          and(
+            eq(productVariant.productId, productId),
+            keepExisting.length
+              ? notInArray(productVariant.id, keepExisting)
+              : undefined,
+          ),
+        ),
+    );
 
     // Seçenek ve değerler: mevcut olanı koru, eksik olanı ekle.
     for (const [position, option] of input.options.entries()) {
@@ -578,15 +642,6 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
     }
 
     ops.push(
-      db
-        .update(productVariant)
-        .set({ isActive: false })
-        .where(
-          and(
-            eq(productVariant.productId, productId),
-            keep.length ? notInArray(productVariant.id, keep) : undefined,
-          ),
-        ),
       db.delete(productImage).where(eq(productImage.productId, productId)),
       ...input.images.map((image, position) =>
         db.insert(productImage).values({

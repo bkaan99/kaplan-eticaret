@@ -41,6 +41,7 @@ class FakeRepo implements ProductAdminRepository {
   updated: { id: string; slug: string; input: ProductInput }[] = [];
   redirects: [string, string][] = [];
   existing: EditableProduct | null = null;
+  skuConflictMap: Record<number, string> = {};
 
   async list() {
     return { items: [], total: 0, page: 1, totalPages: 1 };
@@ -63,6 +64,9 @@ class FakeRepo implements ProductAdminRepository {
   }
   async update(id: string, input: ProductInput, slug: string) {
     this.updated.push({ id, input, slug });
+  }
+  async skuConflicts() {
+    return this.skuConflictMap;
   }
   async addRedirect(from: string, to: string) {
     this.redirects.push([from, to]);
@@ -181,5 +185,29 @@ describe("ProductAdminService", () => {
     await expect(service.update("yok", valid, actor)).rejects.toThrow(
       "Ürün bulunamadı",
     );
+  });
+
+  it("SKU çakışmasını ham veritabanı hatası yerine varyant alanı hatası olarak bildirir", async () => {
+    repo.existing = existingProduct();
+    repo.skuConflictMap = { 0: "Bu SKU başka bir üründe kullanılıyor" };
+
+    const error = await service
+      .update("p1", valid, actor)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ProductValidationError);
+    expect((error as ProductValidationError).fieldErrors).toEqual({
+      "variants.0.sku": "Bu SKU başka bir üründe kullanılıyor",
+    });
+    // Çakışma varken hiçbir şey yazılmaz.
+    expect(repo.updated).toHaveLength(0);
+  });
+
+  it("yeni üründe de SKU çakışmasını kayıttan önce yakalar", async () => {
+    repo.skuConflictMap = { 0: "Bu SKU başka bir üründe kullanılıyor" };
+    await expect(service.create(valid, actor)).rejects.toBeInstanceOf(
+      ProductValidationError,
+    );
+    expect(repo.created).toHaveLength(0);
   });
 });
