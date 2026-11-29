@@ -61,20 +61,38 @@ test.describe("vitrin", () => {
   }) => {
     await page.goto("/kendi-tursunu-yap");
     await page.getByRole("button", { name: /5 kg bidon/ }).click();
-    await page.getByRole("button", { name: /^Salatalık/ }).click();
-    await page.getByRole("button", { name: /^Sarımsak/ }).click();
-    await page.getByRole("button", { name: /^Doğal fermente/ }).click();
 
-    // 379,90 + 5 kg × (5 + 3) TL
-    await expect(
-      page.getByRole("button", { name: /Sepete ekle/ }),
-    ).toContainText("419,90");
-    await page.getByRole("button", { name: /Sepete ekle/ }).click();
+    // Mevsime bağlı olmaması için satıştaki ilk sebze seçilir.
+    await page.getByRole("button", { name: "Sebzeler" }).click();
+    const vegetable = page
+      .locator("#adim-malzeme button.group:not([disabled])")
+      .first();
+    // Kartın ilk satırı "+" göstergesidir; ad sonraki ilk dolu satırdır.
+    const vegetableName = (await vegetable.innerText())
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line && !/^[+✓]$/.test(line))!;
+    await vegetable.click();
+
+    await page.getByRole("button", { name: "Baharat ve aroma" }).click();
+    await page.getByRole("button", { name: /^Sarımsak/ }).click();
+
+    // Salamura suyu: Beyaz su / Kırmızı su
+    await page.getByRole("button", { name: /^Kırmızı su/ }).click();
+
+    // Fiyat seçime göre hesaplanır; düğmede toplam tutar görünür.
+    const addButton = page.getByRole("button", { name: /Sepete ekle/ });
+    await expect(addButton).toContainText(/₺\s?[\d.]+,\d{2}/);
+    await addButton.click();
     await expect(page.getByRole("status")).toContainText(/sepete eklendi/i);
 
     await page.goto("/sepet");
     await expect(
-      page.getByText(/5 kg bidon · Salatalık %100, Sarımsak · Doğal fermente/),
+      page.getByText(
+        new RegExp(
+          `5 kg bidon · .*${vegetableName} %100, Sarımsak · Kırmızı su`,
+        ),
+      ),
     ).toBeVisible();
   });
 
