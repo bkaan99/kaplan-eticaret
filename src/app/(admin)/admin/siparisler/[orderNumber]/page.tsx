@@ -60,6 +60,11 @@ async function OrderDetail({
               order.paymentStatus === "PENDING" &&
               order.status !== "CANCELLED"
             }
+            canRefundCancelled={
+              canCancel &&
+              order.status === "CANCELLED" &&
+              order.paymentStatus === "PAID"
+            }
             paid={order.paymentStatus === "PAID"}
           />
         ) : null

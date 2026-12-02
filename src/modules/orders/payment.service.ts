@@ -102,6 +102,12 @@ export class PaymentService {
 
     switch (outcome.kind) {
       case "paid":
+        if (outcome.late) {
+          paymentLogger.warn(
+            { merchantOid: result.merchantOid },
+            "Süresi dolan sipariş geç gelen ödemeyle yeniden açıldı",
+          );
+        }
         await this.events.publish("order.paid", { orderId: outcome.orderId });
         break;
       case "failed":
@@ -109,6 +115,12 @@ export class PaymentService {
           orderId: outcome.orderId,
           refunded: false,
         });
+        break;
+      case "paid-after-cancel":
+        paymentLogger.error(
+          { merchantOid: result.merchantOid, orderId: outcome.orderId },
+          "İptal edilmiş siparişin ödemesi alındı, iade gerekli",
+        );
         break;
       case "amount-mismatch":
         paymentLogger.error(

@@ -11,6 +11,7 @@ import {
   markDeferredCollectedAction,
   markDeliveredAction,
   markProcessingAction,
+  refundCancelledPaymentAction,
   shipOrderAction,
 } from "../actions";
 
@@ -98,6 +99,7 @@ export function OrderActions({
   canCancel,
   canConfirmBankTransfer,
   canCollectDeferred,
+  canRefundCancelled,
   paid,
 }: {
   orderNumber: string;
@@ -107,6 +109,7 @@ export function OrderActions({
   canCancel: boolean;
   canConfirmBankTransfer: boolean;
   canCollectDeferred: boolean;
+  canRefundCancelled: boolean;
   paid: boolean;
 }) {
   const [pending, startTransition] = useTransition();
@@ -129,6 +132,33 @@ export function OrderActions({
 
   const hasPrimary =
     canProcess || canConfirmBankTransfer || canCollectDeferred || canDeliver;
+
+  if (canRefundCancelled) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p role="alert" className="text-[13px] text-rose-800">
+          Bu sipariş iptal edildikten sonra ödemesi alındı ve sipariş yeniden
+          açılmadı. Parayı müşteriye iade edin.
+        </p>
+        <Button
+          className="w-full sm:w-auto sm:self-start"
+          disabled={pending}
+          onClick={() => {
+            if (window.confirm("Ödeme müşteriye iade edilsin mi?")) {
+              run(() => refundCancelledPaymentAction(orderNumber));
+            }
+          }}
+        >
+          Ödemeyi iade et
+        </Button>
+        {error ? (
+          <p role="alert" className="text-[12px] text-rose-800">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
 
   if (!hasPrimary && !canShip && !canCancel) {
     return (

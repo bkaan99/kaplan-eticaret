@@ -145,6 +145,25 @@ describe("PaytrProvider.verifyCallback", () => {
     });
   });
 
+  it("vade farklı taksitte sipariş tutarını payment_amount'tan alır", () => {
+    const result = provider.verifyCallback(
+      valid({ total_amount: "70000", payment_amount: "64990" }),
+    );
+    expect(result.amount).toBe("649.90");
+  });
+
+  it("çekilen tutar sipariş tutarını karşılamıyorsa payment_amount'a güvenmez", () => {
+    const result = provider.verifyCallback(
+      valid({ total_amount: "100", payment_amount: "64990" }),
+    );
+    expect(result.amount).toBe("1.00");
+  });
+
+  it("biçimi bozuk payment_amount'u yok sayar", () => {
+    const result = provider.verifyCallback(valid({ payment_amount: "649.90" }));
+    expect(result.amount).toBe("649.90");
+  });
+
   it("başarısız ödemede nedeni döndürür", () => {
     const result = provider.verifyCallback(
       valid({ status: "failed", failed_reason_msg: "Yetersiz bakiye" }),

@@ -17,6 +17,10 @@ export class SmtpMailer implements Mailer {
       host: config.host,
       port: config.port,
       secure: config.port === 465,
+      // Yanıt vermeyen sunucu kuyruk tüketicisini dakikalarca bekletmesin.
+      connectionTimeout: 15_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
       auth:
         config.user && config.password
           ? { user: config.user, pass: config.password }

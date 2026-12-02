@@ -116,6 +116,8 @@ export interface OrderPaymentRepository {
  * Sipariş iade kayıt sözleşmesi.
  */
 export interface OrderRefundRepository {
+  /** İptal kalmış ama ödemesi alınmış siparişi iade edildi yapar (stoğa dokunmaz). */
+  markCancelledRefunded(orderId: string): Promise<void>;
   recordRefund(
     orderId: string,
     amount: string,
@@ -674,6 +676,13 @@ export class D1OrderRepository implements OrderRepository {
     ]);
   }
 
+  async markCancelledRefunded(orderId: string): Promise<void> {
+    await this.db()
+      .update(orders)
+      .set({ status: "REFUNDED", paymentStatus: "REFUNDED" })
+      .where(and(eq(orders.id, orderId), eq(orders.status, "CANCELLED")));
+  }
+
   async releaseExpired(now: Date): Promise<number> {
     const db = this.db();
     const expired = await db
@@ -700,13 +709,22 @@ export class D1OrderRepository implements OrderRepository {
         row?.status === "PENDING_PAYMENT" &&
         row.paymentStatus === "PENDING"
       ) {
-        await this.cancelOrder(orderId, false);
+        // Önce ödeme kapatılır: o sırada gelen başarılı bildirimle yarışı biri kazanır.
         await db
           .update(payments)
           .set({ status: "FAILED" })
           .where(
             and(eq(payments.orderId, orderId), eq(payments.status, "PENDING")),
           );
+        const [collected] = await db
+          .select({ id: payments.id })
+          .from(payments)
+          .where(
+            and(eq(payments.orderId, orderId), eq(payments.status, "PAID")),
+          )
+          .limit(1);
+        if (collected) continue;
+        await this.cancelOrder(orderId, false);
         released += 1;
       }
     }

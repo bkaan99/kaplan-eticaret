@@ -32,8 +32,11 @@ declare global {
     WORKER_SELF_REFERENCE?: Fetcher;
     /** R2 public base (r2.dev veya custom domain); yoksa /uploads */
     UPLOADS_PUBLIC_BASE_URL?: string;
-    /** Queue consumer: Resend API */
-    RESEND_API_KEY?: string;
+    /** Queue consumer: kendi posta sunucumuzun SMTP bilgileri (USER/PASSWORD secret) */
+    SMTP_HOST?: string;
+    SMTP_PORT?: string;
+    SMTP_USER?: string;
+    SMTP_PASSWORD?: string;
     MAIL_FROM?: string;
     /** Queue consumer: Netgsm SMS (features.sms) */
     NETGSM_USERCODE?: string;

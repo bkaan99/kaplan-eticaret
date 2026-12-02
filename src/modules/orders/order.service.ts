@@ -95,6 +95,45 @@ export class OrderService {
     await this.cancelOrder(order);
   }
 
+  /**
+   * İptal edildikten sonra ödemesi gelen siparişin parasını iade eder. Stok bu
+   * siparişten hiç düşülmediği için geri yüklenmez.
+   */
+  async refundCancelledPayment(orderNumber: string): Promise<void> {
+    const order = await this.orders.findByOrderNumber(orderNumber);
+    if (!order) throw new NotFoundError("Sipariş");
+    if (order.status !== "CANCELLED" || order.paymentStatus !== "PAID") {
+      throw new ConflictError("Bu siparişte iade bekleyen ödeme yok");
+    }
+
+    await this.refundPayment(order);
+    await this.orders.markCancelledRefunded(order.id);
+    await this.events.publish("order.cancelled", {
+      orderId: order.id,
+      refunded: true,
+    });
+  }
+
+  private async refundPayment(order: OrderView): Promise<void> {
+    const payment = await this.orders.getPaymentForOrder(order.id);
+    if (!payment) throw new NotFoundError("Ödeme");
+
+    const strategy = this.refundStrategies.get(payment.method);
+    const refund = await strategy.refund({
+      orderId: order.id,
+      merchantOid: payment.merchantOid,
+      amount: payment.amount,
+      method: payment.method,
+    });
+
+    await this.orders.recordRefund(
+      order.id,
+      payment.amount,
+      refund.reason,
+      refund.providerRef,
+    );
+  }
+
   private async cancelOrder(order: OrderView): Promise<void> {
     if (!CANCELLABLE.includes(order.status)) {
       throw new ConflictError("Bu sipariş artık iptal edilemez");
@@ -102,25 +141,7 @@ export class OrderService {
 
     const paid = order.paymentStatus === "PAID";
 
-    if (paid) {
-      const payment = await this.orders.getPaymentForOrder(order.id);
-      if (!payment) throw new NotFoundError("Ödeme");
-
-      const strategy = this.refundStrategies.get(payment.method);
-      const refund = await strategy.refund({
-        orderId: order.id,
-        merchantOid: payment.merchantOid,
-        amount: payment.amount,
-        method: payment.method,
-      });
-
-      await this.orders.recordRefund(
-        order.id,
-        payment.amount,
-        refund.reason,
-        refund.providerRef,
-      );
-    }
+    if (paid) await this.refundPayment(order);
 
     await this.orders.cancelOrder(order.id, paid);
     await this.events.publish("order.cancelled", {

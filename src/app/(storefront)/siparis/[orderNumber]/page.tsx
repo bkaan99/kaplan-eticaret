@@ -100,6 +100,12 @@ async function OrderContent({
             Ödeme tamamlanamadı. Süre dolmadan tekrar deneyebilirsiniz.
           </p>
         ) : null}
+        {order.status === "CANCELLED" && order.paymentStatus === "PAID" ? (
+          <p role="alert" className="text-red-600">
+            Ödemeniz sipariş iptal edildikten sonra ulaştı. Ücret iadesi için
+            sizinle iletişime geçeceğiz.
+          </p>
+        ) : null}
         {order.status === "CANCELLED" && order.paymentStatus === "FAILED" ? (
           <p role="alert" className="text-red-600">
             Ödeme alınamadığı için sipariş iptal edildi.

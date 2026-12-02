@@ -5,7 +5,7 @@ export interface EmailMessage {
   text: string;
 }
 
-/** E-posta gönderim sözleşmesi; SMTP, Resend vb. adapter olarak yazılır. */
+/** E-posta gönderim sözleşmesi; SMTP vb. adapter olarak yazılır. */
 export interface Mailer {
   send(message: EmailMessage): Promise<void>;
 }

@@ -14,6 +14,11 @@ import { judgePaymentResult } from "./payment-result.policy";
 import type { PaymentResultInput } from "./order.repository";
 import type { PaymentOutcome } from "./order.types";
 
+interface StockTake {
+  variantId: string;
+  quantity: number;
+}
+
 /**
  * Sağlayıcı ödeme bildirimini siparişe uygular (idempotent, tek batch).
  * Karar kuralı `payment-result.policy.ts` içindedir; burada yalnızca yazma işlemleri vardır.
@@ -36,7 +41,14 @@ export class PaymentResultApplier {
     );
     const amountMismatch = verdict === "amount-mismatch";
 
-    // Aynı bildirim tekrar gelirse: yalnızca PENDING ödeme işlenir (idempotent).
+    // Yalnızca PENDING ödeme işlenir (idempotent). Tek istisna: başarısız sayılmış
+    // (ör. süresi dolmuş) ödemeye sonradan gelen başarılı bildirim; para çekilmiştir.
+    const previous = found.status;
+    const lateSuccess = previous === "FAILED" && verdict === "paid";
+    if (previous !== "PENDING" && !lateSuccess) {
+      return { kind: "already-processed", orderId: found.orderId } as const;
+    }
+
     const claimed = await db
       .update(payments)
       .set({
@@ -44,9 +56,10 @@ export class PaymentResultApplier {
         rawPayload: input.rawPayload,
         paidAt: input.success ? new Date() : null,
       })
-      .where(and(eq(payments.id, found.id), eq(payments.status, "PENDING")))
+      .where(and(eq(payments.id, found.id), eq(payments.status, previous)))
       .run();
     if (claimed.meta.changes === 0) {
+      await this.assertSettledElsewhere(found.id, verdict === "paid");
       return { kind: "already-processed", orderId: found.orderId } as const;
     }
 
@@ -56,6 +69,26 @@ export class PaymentResultApplier {
     }
 
     try {
+      if (verdict === "paid") {
+        const [current] = await db
+          .select({ status: orders.status })
+          .from(orders)
+          .where(eq(orders.id, orderId))
+          .limit(1);
+        if (previous === "FAILED" || current?.status === "CANCELLED") {
+          // İptal henüz yazılmadıysa bildirim geri bırakılır, sağlayıcı tekrar dener.
+          if (current?.status !== "CANCELLED") {
+            throw new Error("Sipariş iptali tamamlanmadı, bildirim ertelendi");
+          }
+          // Sistem iptalinde ödeme FAILED olur; PENDING kalmışsa iptali bir kişi istemiştir.
+          return await this.applyAfterCancel(
+            orderId,
+            found.order.couponCode,
+            previous === "FAILED",
+          );
+        }
+      }
+
       const active = await db
         .select()
         .from(reservations)
@@ -137,7 +170,7 @@ export class PaymentResultApplier {
       // Telafi: sonuç uygulanamadıysa talebi geri bırak ki sağlayıcı bildirimi tekrar işlensin.
       await db
         .update(payments)
-        .set({ status: "PENDING", paidAt: null })
+        .set({ status: previous, paidAt: null })
         .where(
           and(
             eq(payments.id, found.id),
@@ -146,6 +179,130 @@ export class PaymentResultApplier {
         )
         .catch(() => undefined);
       throw error;
+    }
+  }
+
+  /**
+   * Talep başka bir işlemce alınmışsa: ödeme sonuçlandıysa sorun yok; başarılı bir
+   * bildirim hâlâ işlenebilir durumdaki ödemeyi kaçırdıysa sağlayıcı tekrar denemelidir.
+   */
+  private async assertSettledElsewhere(
+    paymentId: string,
+    success: boolean,
+  ): Promise<void> {
+    if (!success) return;
+    const [row] = await this.db()
+      .select({ status: payments.status })
+      .from(payments)
+      .where(eq(payments.id, paymentId))
+      .limit(1);
+    if (row?.status === "PENDING" || row?.status === "FAILED") {
+      throw new Error("Ödeme durumu işlem sırasında değişti, tekrar denenmeli");
+    }
+  }
+
+  /**
+   * İptal edilmiş siparişin ödemesi geldi. `revivable` ise ve stok yetiyorsa sipariş
+   * yeniden açılır; aksi halde iptal kalır ve iade edilebilsin diye ödenmiş işaretlenir.
+   */
+  private async applyAfterCancel(
+    orderId: string,
+    couponCode: string | null,
+    revivable: boolean,
+  ): Promise<PaymentOutcome> {
+    const db = this.db();
+    const taken = revivable ? await this.takeStock(orderId) : null;
+
+    if (!taken) {
+      await db
+        .update(orders)
+        .set({ paymentStatus: "PAID" })
+        .where(eq(orders.id, orderId));
+      return { kind: "paid-after-cancel", orderId };
+    }
+
+    try {
+      await runBatch(db, [
+        db
+          .update(reservations)
+          .set({ status: "CONSUMED" })
+          .where(eq(reservations.orderId, orderId)),
+        db
+          .update(orders)
+          .set({ status: "PAID", paymentStatus: "PAID", cancelledAt: null })
+          .where(eq(orders.id, orderId)),
+        ...(couponCode
+          ? [
+              db
+                .update(coupons)
+                .set({ usedCount: sql`${coupons.usedCount} + 1` })
+                .where(eq(coupons.code, couponCode)),
+            ]
+          : []),
+      ]);
+    } catch (error) {
+      await this.returnStock(taken);
+      throw error;
+    }
+    return { kind: "paid", orderId, late: true };
+  }
+
+  /**
+   * Siparişin stok takipli kalemlerini koşullu UPDATE ile stoktan düşer. Biri bile
+   * karşılanamazsa (ya da ürün silinmişse) alınanları geri verip null döner.
+   */
+  private async takeStock(orderId: string): Promise<StockTake[] | null> {
+    const db = this.db();
+    const found = await db.query.order.findFirst({
+      where: eq(orders.id, orderId),
+      with: { items: true },
+    });
+    if (!found) return null;
+
+    const variantIds = found.items.map((item) => item.variantId);
+    if (variantIds.some((id) => id === null)) return null;
+    const known = await db.query.productVariant.findMany({
+      where: inArray(variants.id, variantIds as string[]),
+      columns: { id: true },
+      with: { product: { columns: { trackInventory: true } } },
+    });
+    const tracked = new Set(
+      known.filter((v) => v.product.trackInventory).map((v) => v.id),
+    );
+
+    const taken: StockTake[] = [];
+    for (const item of found.items) {
+      const variantId = item.variantId!;
+      if (!tracked.has(variantId)) continue;
+      const result = await db
+        .update(variants)
+        .set({
+          stockQuantity: sql`${variants.stockQuantity} - ${item.quantity}`,
+        })
+        .where(
+          and(
+            eq(variants.id, variantId),
+            sql`(${variants.stockQuantity} - ${variants.reservedQuantity}) >= ${item.quantity}`,
+          ),
+        )
+        .run();
+      if (result.meta.changes === 0) {
+        await this.returnStock(taken);
+        return null;
+      }
+      taken.push({ variantId, quantity: item.quantity });
+    }
+    return taken;
+  }
+
+  private async returnStock(taken: StockTake[]): Promise<void> {
+    for (const item of taken) {
+      await this.db()
+        .update(variants)
+        .set({
+          stockQuantity: sql`${variants.stockQuantity} + ${item.quantity}`,
+        })
+        .where(eq(variants.id, item.variantId));
     }
   }
 }

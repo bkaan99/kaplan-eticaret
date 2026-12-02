@@ -111,7 +111,9 @@ export interface CreatedOrder {
 }
 
 export type PaymentOutcome =
-  | { kind: "paid"; orderId: string }
+  | { kind: "paid"; orderId: string; late?: boolean }
+  /** Ödeme alındı ama sipariş iptal kaldı (stok yok ya da iptal edilmişti): iade gerekir */
+  | { kind: "paid-after-cancel"; orderId: string }
   | { kind: "failed"; orderId: string }
   | { kind: "already-processed"; orderId: string }
   | { kind: "amount-mismatch"; orderId: string }

@@ -13,6 +13,8 @@ import {
   normalizeTrMobile,
   sendNetgsmSms,
 } from "../src/integrations/notification/netgsm-sms";
+import type { EmailMessage } from "../src/integrations/notification/mailer";
+import { sendQueuedEmail } from "../src/integrations/notification/queue-email";
 
 type JobBody = {
   name?: string;
@@ -21,13 +23,6 @@ type JobBody = {
 };
 
 type SmsPayload = { to?: string; text?: string };
-
-type EmailPayload = {
-  to?: string;
-  subject?: string;
-  html?: string;
-  text?: string;
-};
 
 async function callCron(env: CloudflareEnv, path: string): Promise<void> {
   const secret = env.CRON_SECRET;
@@ -60,40 +55,6 @@ async function callCron(env: CloudflareEnv, path: string): Promise<void> {
   }
 }
 
-async function sendEmailViaResend(
-  env: CloudflareEnv,
-  payload: EmailPayload,
-): Promise<void> {
-  const apiKey = env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new Error("RESEND_API_KEY tanımlı değil");
-  }
-  if (!payload.to || !payload.subject || !payload.html || !payload.text) {
-    throw new Error("email.send gövdesi eksik (to/subject/html/text)");
-  }
-
-  const from = env.MAIL_FROM ?? "Kaplan Turşu <no-reply@kaplantursu.com>";
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [payload.to],
-      subject: payload.subject,
-      html: payload.html,
-      text: payload.text,
-    }),
-  });
-
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Resend ${res.status}: ${body.slice(0, 500)}`);
-  }
-}
-
 /**
  * Kuyruk işi işleyicisi: normal dönerse mesaj onaylanır (ack), hata fırlatırsa yeniden denenir.
  * Ayar eksikliği gibi tekrar denemenin işe yaramayacağı durumlar loglanıp sessizce dönülür.
@@ -101,14 +62,7 @@ async function sendEmailViaResend(
 type QueueJobHandler = (env: CloudflareEnv, data: unknown) => Promise<void>;
 
 const handleEmailJob: QueueJobHandler = async (env, data) => {
-  const payload = (data ?? {}) as EmailPayload;
-  if (!env.RESEND_API_KEY) {
-    // Secret yokken kuyruğu zehirleme; staging'de log + ack.
-    console.warn("RESEND_API_KEY yok; email.send atlandı", { to: payload.to });
-    return;
-  }
-  await sendEmailViaResend(env, payload);
-  console.log("email.send gönderildi", { to: payload.to });
+  await sendQueuedEmail(env, (data ?? {}) as Partial<EmailMessage>);
 };
 
 const handleSmsJob: QueueJobHandler = async (env, data) => {

@@ -32,7 +32,10 @@ export const CARRIERS = [
 export class AdminOrderService {
   constructor(
     private readonly orders: AdminOrderRepository,
-    private readonly orderService: Pick<OrderService, "cancelByStaff">,
+    private readonly orderService: Pick<
+      OrderService,
+      "cancelByStaff" | "refundCancelledPayment"
+    >,
     private readonly events: EventBus,
     private readonly audit: AuditLogger,
     private readonly payments: OrderPaymentRepository,
@@ -176,6 +179,24 @@ export class AdminOrderService {
         entityType: "Order",
         entityId: order.id,
         before: { status: order.status, paymentStatus: order.paymentStatus },
+      }),
+    );
+  }
+
+  /** İptal edildikten sonra ödemesi gelen siparişin parasını iade eder. */
+  async refundCancelledPayment(
+    orderNumber: string,
+    actor: Actor,
+  ): Promise<void> {
+    const order = await this.get(orderNumber);
+    await this.orderService.refundCancelledPayment(orderNumber);
+    await this.audit.log(
+      withActor(actor, {
+        action: "order.late-payment.refund",
+        entityType: "Order",
+        entityId: order.id,
+        before: { status: order.status, paymentStatus: order.paymentStatus },
+        after: { status: "REFUNDED", paymentStatus: "REFUNDED" },
       }),
     );
   }

@@ -44,8 +44,6 @@ const envSchema = z
     /** Google OAuth (Auth.js); ikisi de varsa "Google ile giriş" açılır */
     AUTH_GOOGLE_ID: optionalString,
     AUTH_GOOGLE_SECRET: optionalString,
-    /** Workers queue consumer; yerelde SMTP kullanılır */
-    RESEND_API_KEY: optionalString,
     /** Netgsm SMS (features.sms): abone no, şifre ve onaylı SMS başlığı */
     NETGSM_USERCODE: optionalString,
     NETGSM_PASSWORD: optionalString,

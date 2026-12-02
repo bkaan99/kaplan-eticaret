@@ -246,6 +246,86 @@ describe("D1OrderRepository", () => {
     expect(order?.status).toBe("CANCELLED");
   });
 
+  const expiredOrder = async (quantity: number) => {
+    const created = await repo.createPendingOrder(
+      newOrder(quantity, { reservationMinutes: -1 }),
+    );
+    await repo.releaseExpired(new Date());
+    return created;
+  };
+
+  it("süresi dolan siparişe geç gelen ödemede stok yetiyorsa siparişi yeniden açar", async () => {
+    const created = await expiredOrder(2);
+
+    const outcome = await repo.applyPaymentResult(
+      success(created.merchantOid, "200.00"),
+    );
+
+    expect(outcome).toEqual({
+      kind: "paid",
+      orderId: created.orderId,
+      late: true,
+    });
+    expect(await stock()).toEqual({ stock: 1, reserved: 0 });
+    const order = await repo.findByOrderNumber(created.orderNumber);
+    expect(order).toMatchObject({ status: "PAID", paymentStatus: "PAID" });
+
+    const again = await repo.applyPaymentResult(
+      success(created.merchantOid, "200.00"),
+    );
+    expect(again.kind).toBe("already-processed");
+    expect(await stock()).toEqual({ stock: 1, reserved: 0 });
+  });
+
+  it("geç gelen ödemede stok kalmadıysa iptal bırakır ve iade için ödenmiş işaretler", async () => {
+    const created = await expiredOrder(2);
+    await repo.createPendingOrder(newOrder(2));
+
+    const outcome = await repo.applyPaymentResult(
+      success(created.merchantOid, "200.00"),
+    );
+
+    expect(outcome.kind).toBe("paid-after-cancel");
+    expect(await stock()).toEqual({ stock: 3, reserved: 2 });
+    const order = await repo.findByOrderNumber(created.orderNumber);
+    expect(order).toMatchObject({ status: "CANCELLED", paymentStatus: "PAID" });
+
+    await repo.recordRefund(created.orderId, "200.00", null, "ref");
+    await repo.markCancelledRefunded(created.orderId);
+    expect(await stock()).toEqual({ stock: 3, reserved: 2 });
+    const refunded = await repo.findByOrderNumber(created.orderNumber);
+    expect(refunded).toMatchObject({
+      status: "REFUNDED",
+      paymentStatus: "REFUNDED",
+    });
+  });
+
+  it("elle iptal edilen siparişe gelen ödeme siparişi yeniden açmaz", async () => {
+    const created = await repo.createPendingOrder(newOrder(1));
+    await repo.cancelOrder(created.orderId, false);
+
+    const outcome = await repo.applyPaymentResult(
+      success(created.merchantOid, "100.00"),
+    );
+
+    expect(outcome.kind).toBe("paid-after-cancel");
+    expect(await stock()).toEqual({ stock: 3, reserved: 0 });
+    const order = await repo.findByOrderNumber(created.orderNumber);
+    expect(order).toMatchObject({ status: "CANCELLED", paymentStatus: "PAID" });
+  });
+
+  it("süresi dolan siparişe geç gelen hatalı tutar kabul edilmez", async () => {
+    const created = await expiredOrder(1);
+
+    const outcome = await repo.applyPaymentResult(
+      success(created.merchantOid, "1.00"),
+    );
+
+    expect(outcome.kind).toBe("already-processed");
+    const order = await repo.findByOrderNumber(created.orderNumber);
+    expect(order?.status).toBe("CANCELLED");
+  });
+
   it("stok takibi olmayan satırda rezervasyon yapmaz", async () => {
     const order = newOrder(10);
     order.items[0]!.trackInventory = false;

@@ -35,9 +35,10 @@
     "APP_URL": "https://kaplan-eticaret.bilgekagangurgen.workers.dev",
     // env.ts şeması zorunlu tuttuğu için yer tutucu; veritabanı D1 binding'inden okunur.
     "DATABASE_URL": "file:./unused",
-    // Yerel/dev SMTP yer tutucuları (Workers queue consumer Resend kullanır → RESEND_API_KEY secret).
-    "SMTP_HOST": "localhost",
-    "SMTP_PORT": "1025",
+    // Kendi posta sunucumuz (Güzel Hosting). Kullanıcı adı ve parola secret'tır:
+    // SMTP_USER, SMTP_PASSWORD. Workers'ta 465 (doğrudan TLS) kullanılır; 25 kapalıdır.
+    "SMTP_HOST": "mail.kaplantursu.com",
+    "SMTP_PORT": "465",
     "MAIL_FROM": "Kaplan Turşu <no-reply@kaplantursu.com>",
     // R2 public (r2.dev). Kendi alan adında R2 custom domain bağlayınca burayı güncelleyin.
     "UPLOADS_PUBLIC_BASE_URL": "https://pub-dd08ce634607423dbc1eca3011d2c210.r2.dev",

@@ -57,6 +57,17 @@ export async function cancelOrderByStaffAction(
   );
 }
 
+export async function refundCancelledPaymentAction(
+  orderNumber: string,
+): Promise<AdminActionResult> {
+  return runAdminAction(
+    PERMISSIONS.ORDER_CANCEL,
+    (actor) =>
+      getAdminOrderService().refundCancelledPayment(orderNumber, actor),
+    paths(orderNumber),
+  );
+}
+
 export async function confirmBankTransferAction(
   orderNumber: string,
 ): Promise<AdminActionResult> {

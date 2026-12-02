@@ -89,7 +89,7 @@ describe("AdminOrderService", () => {
     paymentCalls = { applied: [], deferredPaid: [] };
     service = new AdminOrderService(
       repo,
-      { cancelByStaff },
+      { cancelByStaff, refundCancelledPayment: vi.fn(async () => {}) },
       events,
       auditLogger,
       {

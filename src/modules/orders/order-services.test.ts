@@ -59,6 +59,7 @@ class FakeOrders implements OrderRepository {
   appliedResults: PaymentResultInput[] = [];
   cancelled: { id: string; refunded: boolean }[] = [];
   refunds: string[] = [];
+  cancelledRefunded: string[] = [];
 
   async createPendingOrder(): Promise<never> {
     throw new Error("kullanılmaz");
@@ -100,6 +101,9 @@ class FakeOrders implements OrderRepository {
   }
   async recordRefund(orderId: string) {
     this.refunds.push(orderId);
+  }
+  async markCancelledRefunded(id: string) {
+    this.cancelledRefunded.push(id);
   }
   async releaseExpired() {
     return 0;
@@ -320,6 +324,25 @@ describe("OrderService", () => {
       "İade reddedildi",
     );
     expect(orders.cancelled).toHaveLength(0);
+  });
+
+  it("iptalden sonra gelen ödemeyi iade eder, stoğa dokunan iptali çağırmaz", async () => {
+    orders.order = makeOrder({ status: "CANCELLED", paymentStatus: "PAID" });
+
+    await service.refundCancelledPayment("SABC123");
+
+    expect(orders.refunds).toEqual(["o1"]);
+    expect(orders.cancelledRefunded).toEqual(["o1"]);
+    expect(orders.cancelled).toHaveLength(0);
+  });
+
+  it("iade bekleyen ödemesi olmayan siparişte iadeyi reddeder", async () => {
+    orders.order = makeOrder({ status: "CANCELLED", paymentStatus: "FAILED" });
+
+    await expect(service.refundCancelledPayment("SABC123")).rejects.toThrow(
+      "iade bekleyen",
+    );
+    expect(provider.refund).not.toHaveBeenCalled();
   });
 
   it("kargolanmış siparişi iptal etmeyi reddeder", async () => {

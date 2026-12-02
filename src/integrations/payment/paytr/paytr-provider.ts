@@ -49,6 +49,21 @@ type Fetch = typeof fetch;
 /** PayTR'nin yanıt süresinin uzun olabileceği ağ çağrıları için zaman sınırı. */
 const REQUEST_TIMEOUT_MS = 20_000;
 
+/**
+ * Siparişle karşılaştırılacak tutar. `total_amount` müşteriden çekilen paradır ve vade
+ * farklı taksitte sipariş tutarından yüksek olur; sipariş tutarı `payment_amount`
+ * alanıdır. Bu alan imzaya dahil olmadığından yalnızca imzalı `total_amount` onu
+ * karşılıyorsa kullanılır; yoksa ya da tutarsızsa `total_amount` esas alınır.
+ */
+function orderAmountOf(
+  payload: Record<string, string>,
+  totalAmount: string,
+): string {
+  const orderAmount = payload["payment_amount"];
+  if (!orderAmount || !/^\d+$/.test(orderAmount)) return totalAmount;
+  return new Decimal(totalAmount).gte(orderAmount) ? orderAmount : totalAmount;
+}
+
 export class PaytrProvider implements PaymentProvider {
   readonly name = "paytr";
   private readonly options: PaytrOptions;
@@ -156,8 +171,10 @@ export class PaytrProvider implements PaymentProvider {
     return {
       merchantOid,
       status,
-      // PayTR toplam tutarı kuruş cinsinden bildirir.
-      amount: new Decimal(totalAmount).dividedBy(100).toFixed(2),
+      // PayTR tutarları kuruş cinsinden bildirir.
+      amount: new Decimal(orderAmountOf(payload, totalAmount))
+        .dividedBy(100)
+        .toFixed(2),
       failureReason:
         status === "failed"
           ? (payload["failed_reason_msg"] ??
