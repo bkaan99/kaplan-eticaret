@@ -77,6 +77,9 @@ export class PaytrProvider implements PaymentProvider {
   }
 
   async initiate(request: PaymentInitRequest): Promise<PaymentInitResult> {
+    // PayTR `payment_amount` alanını kuruş (tam sayı) ister; sepetteki birim fiyat ise TL'dir.
+    const paymentAmount = new Decimal(request.amount).times(100).toFixed(0);
+
     // Sepet tek satır olarak gönderilir; indirim, kargo ve KDV zaten toplam tutarın içindedir.
     const basket = Buffer.from(
       JSON.stringify([[request.description, request.amount, 1]]),
@@ -92,7 +95,7 @@ export class PaytrProvider implements PaymentProvider {
       userIp: request.customerIp,
       merchantOid: request.merchantOid,
       email: request.email,
-      paymentAmount: request.amount,
+      paymentAmount,
       userBasket: basket,
       noInstallment,
       maxInstallment,
@@ -107,7 +110,7 @@ export class PaytrProvider implements PaymentProvider {
       user_ip: request.customerIp,
       merchant_oid: request.merchantOid,
       email: request.email,
-      payment_amount: request.amount,
+      payment_amount: paymentAmount,
       paytr_token: token,
       user_basket: basket,
       debug_on: this.options.testMode ? "1" : "0",

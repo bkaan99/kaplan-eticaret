@@ -4,11 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  ArrowRightIcon,
-  SearchIcon,
-  XIcon,
-} from "@/components/storefront/icons";
+import { ArrowRightIcon, XIcon } from "@/components/storefront/icons";
 import { formatMoney } from "@/shared/money";
 import type { ProductCard } from "@/modules/catalog/catalog.types";
 import { liveSearchAction } from "./search-actions";

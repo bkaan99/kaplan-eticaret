@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { siteConfig } from "@/config/site.config";
 import { storefrontContact } from "@/config/storefront-contact";
 import { catalogService } from "@/modules/catalog/container";
-import { getCachedShippingSettings } from "@/modules/settings/cached";
+import {
+  getCachedContactSettings,
+  getCachedShippingSettings,
+} from "@/modules/settings/cached";
 import { formatMoney } from "@/shared/money";
 import { absoluteUrl } from "@/shared/site-url";
 
 export async function GET() {
-  const [categories, shipping] = await Promise.all([
+  const [categories, shipping, contact] = await Promise.all([
     catalogService.getCategories(),
     getCachedShippingSettings(),
+    getCachedContactSettings(),
   ]);
 
   const categoryLines = categories
@@ -47,7 +51,7 @@ ${categoryLines}
 - **İletişim & Fabrika Satış Mağazası:** ${absoluteUrl("/iletisim")}
 - **Toptan Fiyat Teklifi:** ${absoluteUrl("/toptan")}
 - **Müşteri Destek Telefon:** ${storefrontContact.phone} (${storefrontContact.phoneTel})
-- **Çalışma Saatleri:** ${storefrontContact.workingHours}
+- **Çalışma Saatleri:** ${contact.workingHours}
 - **E-posta:** ${siteConfig.contact.email}
 - **Fiziki Adres:** ${storefrontContact.address}
 - **Google Haritalar:** ${storefrontContact.mapsUrl}

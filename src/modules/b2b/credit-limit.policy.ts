@@ -1,6 +1,5 @@
 import Decimal from "decimal.js";
 import { ConflictError } from "@/shared/errors";
-import { formatMoney } from "@/shared/money";
 
 export interface CreditEvaluation {
   used: Decimal;

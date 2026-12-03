@@ -40,6 +40,7 @@ export const cartItem = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (t) => [
+    index("CartItem_variantId_idx").on(t.variantId),
     unique("CartItem_cartId_variantId_customizationKey_key").on(
       t.cartId,
       t.variantId,
@@ -66,6 +67,7 @@ export const stockReservation = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (t) => [
+    index("StockReservation_orderId_idx").on(t.orderId),
     index("StockReservation_status_expiresAt_idx").on(t.status, t.expiresAt),
     index("StockReservation_variantId_idx").on(t.variantId),
   ],
@@ -80,5 +82,8 @@ export const wishlistItem = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.productId] })],
+  (t) => [
+    index("WishlistItem_productId_idx").on(t.productId),
+    primaryKey({ columns: [t.userId, t.productId] }),
+  ],
 );

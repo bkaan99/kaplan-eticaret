@@ -17,7 +17,6 @@ import type {
 } from "./checkout.repository";
 import type { ShippingRateCalculator } from "./shipping";
 import type { OrderTotals } from "./totals";
-import type { AppliedDiscount } from "./discounts";
 import type { CheckoutPaymentStrategyRegistry } from "./checkout-payment-strategy";
 
 /** Checkout'un sepetten yalnızca ihtiyaç duyduğu parça. */

@@ -8,7 +8,6 @@ export type { JobQueue, JobHandler, EnqueueOptions } from "./job-queue";
 
 const globalForQueue = globalThis as unknown as {
   jobQueue?: JobQueue;
-  workerQueue?: JobQueue;
   sharedInline?: InlineJobQueue;
 };
 
@@ -29,18 +28,4 @@ export function getJobQueue(): JobQueue {
 
   globalForQueue.jobQueue = getInlineQueue();
   return globalForQueue.jobQueue;
-}
-
-/** Worker sürecinin kuyruğu: işleyicileri kaydeder. */
-export function getWorkerQueue(): JobQueue {
-  if (globalForQueue.workerQueue) return globalForQueue.workerQueue;
-
-  const cf = getCloudflareEnv();
-  if (cf?.JOB_QUEUE) {
-    globalForQueue.workerQueue = new CloudflareJobQueue(cf.JOB_QUEUE);
-    return globalForQueue.workerQueue;
-  }
-
-  globalForQueue.workerQueue = getInlineQueue();
-  return globalForQueue.workerQueue;
 }

@@ -34,6 +34,7 @@ export interface AccountRepository {
   }): Promise<AccountUser>;
   markEmailVerified(userId: string): Promise<void>;
   updatePassword(userId: string, passwordHash: string): Promise<void>;
+  clearPassword(userId: string): Promise<void>;
   updateProfile(
     userId: string,
     data: { firstName: string; lastName: string; phone: string | null },
@@ -135,6 +136,11 @@ export class AccountService {
     if (existing) {
       if (!existing.isActive) return null;
       if (!existing.emailVerified) {
+        // Adresin sahibi olduğu kanıtlanmamış kayıttaki parolayı başkası koymuş olabilir
+        // (hesap ön ele geçirme). Google adresi doğruladığı için eski parola silinir.
+        if (existing.passwordHash) {
+          await this.deps.accounts.clearPassword(existing.id);
+        }
         await this.deps.accounts.markEmailVerified(existing.id);
       }
       return {

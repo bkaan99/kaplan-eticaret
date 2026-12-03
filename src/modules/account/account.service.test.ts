@@ -56,6 +56,9 @@ class FakeRepo implements AccountRepository {
   async updatePassword(userId: string, passwordHash: string) {
     this.users.get(userId)!.passwordHash = passwordHash;
   }
+  async clearPassword(userId: string) {
+    this.users.get(userId)!.passwordHash = null;
+  }
 }
 
 class FakeMailer implements AccountMailer {
@@ -212,6 +215,35 @@ describe("AccountService", () => {
     expect((await repo.findByEmail("ali@example.com"))!.emailVerified).toBe(
       true,
     );
+  });
+
+  it("doğrulanmamış hesabı Google devralınca eski parolayı siler", async () => {
+    await service.register(input);
+
+    await service.loginWithGoogle({
+      email: "ali@example.com",
+      firstName: "Ali",
+      lastName: "Veli",
+    });
+
+    expect(
+      (await repo.findByEmail("ali@example.com"))!.passwordHash,
+    ).toBeNull();
+  });
+
+  it("doğrulanmış hesabın parolasını Google girişinde korur", async () => {
+    await service.register(input);
+    const user = (await repo.findByEmail("ali@example.com"))!;
+    user.emailVerified = true;
+    const hash = user.passwordHash;
+
+    await service.loginWithGoogle({
+      email: "ali@example.com",
+      firstName: "Ali",
+      lastName: "Veli",
+    });
+
+    expect(user.passwordHash).toBe(hash);
   });
 
   it("pasif hesapta Google girişini reddeder", async () => {

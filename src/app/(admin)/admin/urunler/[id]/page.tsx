@@ -12,7 +12,7 @@ import { isAppError } from "@/shared/errors";
 import { PERMISSIONS } from "@/shared/permissions";
 import { ProductForm } from "../product-form";
 
-export const metadata: Metadata = { title: "Ürün ve Bidon Boyutu Düzenle" };
+export const metadata: Metadata = { title: "Ürün Düzenle" };
 
 async function EditProductContent({
   params,

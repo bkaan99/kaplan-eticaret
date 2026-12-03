@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { productVariant, type Db } from "@/db";
+import { coupon, productVariant, type Db } from "@/db";
 import { createTestDb, type TestDb } from "../../../tests/support/test-db";
 import {
   makeCategory,
@@ -338,6 +338,34 @@ describe("D1OrderRepository", () => {
   it("bilinmeyen merchant_oid için not-found döner", async () => {
     const outcome = await repo.applyPaymentResult(success("YOK123", "1.00"));
     expect(outcome.kind).toBe("not-found");
+  });
+
+  it("ödenmiş sipariş iptal edilince kupon hakkı geri verilir; ödenmemişte sayaç değişmez", async () => {
+    const code = `IADE${tag}`;
+    await db
+      .insert(coupon)
+      .values({ code, type: "FIXED", value: d("10.00"), usedCount: 5 });
+    const used = async () =>
+      (await db.select().from(coupon).where(eq(coupon.code, code)))[0]!
+        .usedCount;
+
+    const unpaid = await repo.createPendingOrder(
+      newOrder(1, { couponCode: code }),
+    );
+    await repo.cancelOrder(unpaid.orderId, false);
+    expect(await used()).toBe(5);
+
+    const paid = await repo.createPendingOrder(
+      newOrder(1, { couponCode: code }),
+    );
+    await repo.applyPaymentResult(
+      success(paid.merchantOid, newOrder(1).grandTotal),
+    );
+    expect(await used()).toBe(6);
+    await repo.cancelOrder(paid.orderId, true);
+    expect(await used()).toBe(5);
+    await repo.cancelOrder(paid.orderId, true).catch(() => undefined);
+    expect(await used()).toBe(5);
   });
 
   it("kupon kullanımını e-posta ve üye bazında sayar", async () => {

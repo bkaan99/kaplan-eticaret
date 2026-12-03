@@ -34,7 +34,7 @@ async function MobileNavContainer() {
       sitePhone={storefrontContact.phone}
       sitePhoneTel={storefrontContact.phoneTel}
       siteEmail={contact.email}
-      workingHours={storefrontContact.workingHours}
+      workingHours={contact.workingHours ?? undefined}
       freeShippingThreshold={shipping.freeShippingThreshold}
       wishlistEnabled={isFeatureEnabled("wishlist")}
       b2bEnabled={isFeatureEnabled("b2b")}

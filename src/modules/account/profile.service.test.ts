@@ -37,6 +37,9 @@ class FakeRepo implements AccountRepository {
   async updatePassword(_id: string, hash: string) {
     this.user!.passwordHash = hash;
   }
+  async clearPassword() {
+    this.user!.passwordHash = null;
+  }
   async findProfile() {
     return null;
   }

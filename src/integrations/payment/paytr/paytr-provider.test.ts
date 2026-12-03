@@ -69,12 +69,12 @@ describe("PaytrProvider.initiate", () => {
       async (_url: string | URL | Request, init?: RequestInit) => {
         const body = init?.body as URLSearchParams;
         expect(body.get("merchant_oid")).toBe("ORD1234");
-        expect(body.get("payment_amount")).toBe("649.90");
+        expect(body.get("payment_amount")).toBe("64990");
         expect(body.get("currency")).toBe("TL");
         expect(body.get("test_mode")).toBe("1");
 
         const expected = hmac(
-          `123456${"1.2.3.4"}ORD1234ali@example.com649.90${body.get("user_basket")}00TL1test-salt`,
+          `123456${"1.2.3.4"}ORD1234ali@example.com64990${body.get("user_basket")}00TL1test-salt`,
         );
         expect(body.get("paytr_token")).toBe(expected);
 

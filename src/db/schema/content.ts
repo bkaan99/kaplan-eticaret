@@ -49,5 +49,8 @@ export const menuItem = sqliteTable(
     url: text("url").notNull(),
     position: integer("position").notNull().default(0),
   },
-  (t) => [index("MenuItem_menuId_idx").on(t.menuId)],
+  (t) => [
+    index("MenuItem_parentId_idx").on(t.parentId),
+    index("MenuItem_menuId_idx").on(t.menuId),
+  ],
 );

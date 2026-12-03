@@ -32,11 +32,6 @@ const envSchema = z
     UPLOAD_DIR: optionalString,
     /** R2 / CDN public kök (ör. https://cdn… veya r2.dev); boşsa /uploads */
     UPLOADS_PUBLIC_BASE_URL: optionalString,
-    /** Opsiyonel: /cdn-cgi/image resizing (CF zone custom domain gerekir) */
-    CF_IMAGE_RESIZING: z
-      .enum(["true", "false"])
-      .optional()
-      .transform((value) => value === "true"),
     /** Cloudflare Cron → /api/cron/* Bearer secret */
     CRON_SECRET: optionalString,
     TURNSTILE_SITE_KEY: optionalString,

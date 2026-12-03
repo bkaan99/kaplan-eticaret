@@ -5,7 +5,6 @@ import {
   ValidationError,
 } from "@/shared/errors";
 import { formatMoney, toDecimal } from "@/shared/money";
-import { CreditLimitPolicy } from "../b2b/credit-limit.policy";
 import { availableQuantity } from "../catalog/availability";
 import type { CartIdentity } from "../cart/cart.types";
 import type { CouponUsageRepository } from "../orders/order.repository";

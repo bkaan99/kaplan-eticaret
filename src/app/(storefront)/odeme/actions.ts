@@ -3,7 +3,6 @@
 import type { PaymentMethod } from "@/modules/orders/order.types";
 import { toFieldErrors } from "@/shared/validation";
 import { redirect } from "next/navigation";
-import { z } from "zod";
 import { getCartIdentity } from "@/modules/cart/cart.session";
 import { checkoutSchema } from "@/modules/checkout/checkout.schema";
 import { getCheckoutService } from "@/modules/checkout/container";

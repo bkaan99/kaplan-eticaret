@@ -9,6 +9,7 @@ import {
   product,
   productAttributeValue,
   redirect,
+  relatedCount,
   type Db,
 } from "@/db";
 import type {
@@ -80,9 +81,12 @@ export interface TaxonomyRepository {
     value: string,
     slug: string,
   ): Promise<void>;
-  findAttributeValue(
-    valueId: string,
-  ): Promise<{ id: string; attributeId: string; value: string; slug: string } | null>;
+  findAttributeValue(valueId: string): Promise<{
+    id: string;
+    attributeId: string;
+    value: string;
+    slug: string;
+  } | null>;
   attributeValueSlugTaken(
     attributeId: string,
     slug: string,
@@ -112,7 +116,7 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
       isActive: category.isActive,
       seoTitle: category.seoTitle,
       seoDescription: category.seoDescription,
-      productCount: sql<number>`(SELECT count(*) FROM "Product" WHERE "Product"."categoryId" = ${category.id})`,
+      productCount: relatedCount(product.categoryId, category.id),
     };
   }
 
@@ -191,7 +195,7 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
         name: brand.name,
         slug: brand.slug,
         logoUrl: brand.logoUrl,
-        productCount: sql<number>`(SELECT count(*) FROM "Product" WHERE "Product"."brandId" = ${brand.id})`,
+        productCount: relatedCount(product.brandId, brand.id),
       })
       .from(brand)
       .orderBy(asc(brand.name));
@@ -204,7 +208,7 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
         name: brand.name,
         slug: brand.slug,
         logoUrl: brand.logoUrl,
-        productCount: sql<number>`(SELECT count(*) FROM "Product" WHERE "Product"."brandId" = ${brand.id})`,
+        productCount: relatedCount(product.brandId, brand.id),
       })
       .from(brand)
       .where(eq(brand.id, id))
@@ -217,7 +221,10 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
       (await countWhere(
         this.db(),
         brand,
-        and(eq(brand.slug, slug), excludeId ? ne(brand.id, excludeId) : undefined),
+        and(
+          eq(brand.slug, slug),
+          excludeId ? ne(brand.id, excludeId) : undefined,
+        ),
       )) > 0
     );
   }
@@ -230,7 +237,11 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
     return created!.id;
   }
 
-  async updateBrand(id: string, input: BrandInput, slug: string): Promise<void> {
+  async updateBrand(
+    id: string,
+    input: BrandInput,
+    slug: string,
+  ): Promise<void> {
     await this.db()
       .update(brand)
       .set({ name: input.name, logoUrl: input.logoUrl, slug })
@@ -330,9 +341,12 @@ export class D1TaxonomyRepository implements TaxonomyRepository {
       .values({ id: newId(), attributeId, value, slug, position });
   }
 
-  async findAttributeValue(
-    valueId: string,
-  ): Promise<{ id: string; attributeId: string; value: string; slug: string } | null> {
+  async findAttributeValue(valueId: string): Promise<{
+    id: string;
+    attributeId: string;
+    value: string;
+    slug: string;
+  } | null> {
     const [row] = await this.db()
       .select({
         id: attributeValue.id,

@@ -60,7 +60,10 @@ export const userRole = sqliteTable(
     userId: text("userId").notNull(),
     roleId: text("roleId").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.roleId] })],
+  (t) => [
+    index("UserRole_roleId_idx").on(t.roleId),
+    primaryKey({ columns: [t.userId, t.roleId] }),
+  ],
 );
 
 export const customerGroup = sqliteTable("CustomerGroup", {
@@ -99,7 +102,10 @@ export const customer = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdateFn(() => new Date()),
   },
-  (t) => [index("Customer_b2bStatus_idx").on(t.b2bStatus)],
+  (t) => [
+    index("Customer_groupId_idx").on(t.groupId),
+    index("Customer_b2bStatus_idx").on(t.b2bStatus),
+  ],
 );
 
 export const address = sqliteTable(

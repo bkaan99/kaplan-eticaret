@@ -1,5 +1,6 @@
 import { withActor } from "@/shared/audit/audit-logger";
 import { siteConfig } from "@/config/site.config";
+import { storefrontContact } from "@/config/storefront-contact";
 import { ValidationError } from "@/shared/errors";
 import type { Actor, AuditLogger } from "@/shared/audit";
 import type { ShippingConfig } from "@/modules/checkout/shipping";
@@ -22,7 +23,7 @@ function toContactSettings(
     whatsapp: raw?.whatsapp?.trim() || null,
     email: raw?.email?.trim() || siteConfig.contact.email,
     address: raw?.address?.trim() || DEFAULT_ADDRESS,
-    workingHours: raw?.workingHours?.trim() || "Hafta içi 08:30 - 18:00",
+    workingHours: raw?.workingHours?.trim() || storefrontContact.workingHours,
     instagramUrl: raw?.instagramUrl?.trim() || null,
     facebookUrl: raw?.facebookUrl?.trim() || null,
   };

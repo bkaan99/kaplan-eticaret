@@ -110,6 +110,13 @@ export class D1AccountRepository implements AccountRepository {
     await this.db().update(user).set(data).where(eq(user.id, userId));
   }
 
+  async clearPassword(userId: string): Promise<void> {
+    await this.db()
+      .update(user)
+      .set({ passwordHash: null })
+      .where(eq(user.id, userId));
+  }
+
   async updatePassword(userId: string, passwordHash: string): Promise<void> {
     await this.db()
       .update(user)

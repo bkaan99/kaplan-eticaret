@@ -152,9 +152,6 @@ const worker: ExportedHandler<CloudflareEnv> = {
         }
         break;
       }
-      case "0 4 * * *":
-        await callCron(env, "/api/cron/purge-abandoned-carts");
-        break;
       default:
         console.warn("Tanımsız cron", controller.cron);
     }

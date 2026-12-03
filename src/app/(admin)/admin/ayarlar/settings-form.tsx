@@ -412,7 +412,7 @@ export function SettingsForm({
                   type="text"
                   value={form.workingHours ?? ""}
                   onChange={(e) => update("workingHours", e.target.value)}
-                  placeholder="Hafta içi 08:30 - 18:00"
+                  placeholder="Her gün 09:00–19:00"
                   className="bg-white"
                 />
               </Field>

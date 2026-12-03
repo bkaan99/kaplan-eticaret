@@ -6,17 +6,18 @@ import {
   isNull,
   ne,
   or,
-  sql,
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm";
 import {
   containsText,
+  customer,
   customerGroup,
   dec,
   newId,
   product,
   productVariant,
+  relatedCount,
   runBatch,
   tierPrice,
   variantGroupPrice,
@@ -94,7 +95,7 @@ export class D1PriceListRepository implements PriceListRepository {
       name: customerGroup.name,
       slug: customerGroup.slug,
       discountPercent: customerGroup.discountPercent,
-      customerCount: sql<number>`(SELECT count(*) FROM "Customer" WHERE "Customer"."groupId" = ${customerGroup.id})`,
+      customerCount: relatedCount(customer.groupId, customerGroup.id),
     };
   }
 

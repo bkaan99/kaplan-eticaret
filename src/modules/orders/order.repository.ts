@@ -571,6 +571,18 @@ export class D1OrderRepository implements OrderRepository {
     // Tüm operasyonlar önceden bilinir: tek batch (atomik).
     const ops: Parameters<typeof runBatch>[1] = [];
 
+    // Kupon sayacı ödeme alınınca ya da vadeli sipariş oluşunca artar; iptalde geri verilir.
+    const alreadyClosed =
+      found.status === "CANCELLED" || found.status === "REFUNDED";
+    if (found.couponCode && stockConsumed && !alreadyClosed) {
+      ops.push(
+        db
+          .update(coupons)
+          .set({ usedCount: sql`max(${coupons.usedCount} - 1, 0)` })
+          .where(eq(coupons.code, found.couponCode)),
+      );
+    }
+
     if (stockConsumed) {
       // Düşülmüş stok iade edilir (yalnızca stok takibi yapılan ürünler).
       const variantIds = found.items

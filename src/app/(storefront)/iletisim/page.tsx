@@ -14,7 +14,7 @@ import {
 import { siteConfig } from "@/config/site.config";
 import { storefrontContact } from "@/config/storefront-contact";
 import { getCachedContactSettings } from "@/modules/settings/cached";
-import { absoluteUrl, getSiteUrl } from "@/shared/site-url";
+import { absoluteUrl } from "@/shared/site-url";
 import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
@@ -45,7 +45,6 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const contact = await getCachedContactSettings();
-  const siteUrl = getSiteUrl();
 
   const phoneDisplay = contact.phone || storefrontContact.phone;
   const phoneTel = contact.phone
@@ -61,7 +60,7 @@ export default async function ContactPage() {
 
   const emailDisplay = contact.email || siteConfig.contact.email;
   const addressDisplay = contact.address || storefrontContact.address;
-  const workingHours = contact.workingHours || storefrontContact.workingHours;
+  const workingHours = contact.workingHours;
   const { latitude, longitude } = storefrontContact.geo;
   const mapEmbedUrl = `https://www.google.com/maps?q=${latitude},${longitude}&z=16&hl=tr&output=embed`;
 

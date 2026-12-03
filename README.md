@@ -27,7 +27,6 @@ Ardından:
 
 ```bash
 npm run dev      # uygulama  → http://localhost:3000
-npm run worker   # arka plan işleri (ayrı terminalde)
 ```
 
 - Vitrin: `/` ana sayfa, `/kategori/<slug>`, `/urun/<slug>`, `/ara?q=`, `/sepet`, `/favoriler`
@@ -51,7 +50,6 @@ Yalnızca yapılandırma dosyalarını üretmek için: `npm run init-project -- 
 | -------------------------- | --------------------------------------------------------------- |
 | `npm run dev`              | Geliştirme sunucusu                                             |
 | `npm run build` / `start`  | Production derlemesi ve çalıştırma                              |
-| `npm run worker`           | Arka plan işleri: e-posta, süresi dolan sipariş, stok bildirimi |
 | `npm run lint`             | ESLint                                                          |
 | `npm run typecheck`        | TypeScript denetimi                                             |
 | `npm run format`           | Prettier ile biçimlendirme                                      |
@@ -72,9 +70,8 @@ src/
   modules/        İş mantığı: auth, account, b2b, catalog, cart, checkout, orders, returns, content, reporting, notifications, wishlist, admin
   components/     Vitrin bileşenleri (storefront, product, wishlist)
   integrations/   Dış servis adapter'ları (PayTR, kargo, ...)
-  shared/         Ortak altyapı: env, db, hata, para, logger, kuyruk, rate limit, audit, i18n
+  shared/         Ortak altyapı: env, db, hata, para, logger, kuyruk, rate limit, audit
   config/         Projeye özel: site.config, features, theme, project.json
-  worker/         Arka plan işleyici süreci
 prisma/           Şema, migration, seed
 scripts/          init-project, create-admin
 tests/            Test altyapısı
@@ -102,7 +99,6 @@ UI → Server Action / Route Handler (ince)
 | Özellik bayrakları                | `src/config/features.ts` / `project.json`         |
 | Renkler                           | `src/config/theme.ts` / `project.json`            |
 | Cayma süresi, kargo, stok rezervi | `src/config/site.config.ts`                       |
-| Arayüz metinleri                  | `src/shared/i18n/messages/tr.ts`                  |
 | Ortam değişkenleri                | `.env` (şema: `src/shared/env.ts`)                |
 
 Satış modları: `retail` (herkes perakende fiyat görür), `hybrid` (onaylı bayi kendi fiyatını görür), `b2b` (fiyatlar girişsiz gizli, üyelik onaylı). `retail` dışındaki modlar `features.b2b` bayrağını gerektirir; tutarsızlık açılışta hata verir.
@@ -156,7 +152,8 @@ Akış:
 - Bildirim (callback) adresi: `POST /api/payments/paytr/callback`. PayTR mağaza panelinde "Bildirim URL" olarak `https://<alan-adınız>/api/payments/paytr/callback` girilmelidir.
 - Anahtarlar **yoksa ve development ortamındaysa** sahte ödeme sağlayıcısı devreye girer: ödeme sayfası yerine, ödemeyi başarılı/başarısız saymanızı sağlayan yerel bir sayfa açılır. Gerçek tahsilat yapılmaz.
 - Callback idempotenttir ve imza doğrulaması zorunludur; tutar uyuşmazlığında ödeme kabul edilmez.
-- Süresi dolan ödeme bekleyen siparişler worker tarafından iptal edilir ve rezerve stok serbest bırakılır.
+- Süresi dolan ödeme bekleyen siparişler Cloudflare Cron (`/api/cron/release-expired`) ile iptal edilir ve rezerve stok serbest bırakılır.
+- E-posta ve SMS canlıda Cloudflare Queue tüketicisinde (`workers/app-worker.ts`) gönderilir.
 
 **Canlıya geçmeden önce** PayTR test modunda (`PAYTR_TEST_MODE=true`) gerçek bir sandbox ödemesi denenmelidir; alan biçimleri (tutar gösterimi, bildirim alanları) PayTR güncel dokümanıyla doğrulanmalıdır.
 

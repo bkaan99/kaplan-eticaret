@@ -12,6 +12,7 @@ import {
 import {
   countWhere,
   newId,
+  relatedCount,
   role,
   rolePermission,
   runBatch,
@@ -67,7 +68,7 @@ export interface StaffRepository {
 const roleWith = { permissions: { columns: { permission: true } } } as const;
 
 /** Role bağlı kullanıcı sayısı (ilişki sayımı için tek alt sorgu). */
-const userCount = sql<number>`(SELECT count(*) FROM "UserRole" WHERE "UserRole"."roleId" = ${role.id})`;
+const userCount = relatedCount(userRole.roleId, role.id);
 
 function toRole(row: {
   id: string;

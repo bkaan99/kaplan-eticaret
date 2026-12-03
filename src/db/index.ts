@@ -1,5 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { count, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import {
+  count,
+  getTableName,
+  sql,
+  type AnyColumn,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1";
 import * as schema from "./schema";
@@ -14,7 +21,10 @@ export function createDb(d1: D1Database): Db {
   // DB_QUERY_LOG=1: her SQL ifadesini konsola yazar (sayfa başına sorgu sayısını ölçmek için).
   const logger =
     typeof process !== "undefined" && process.env?.["DB_QUERY_LOG"] === "1"
-      ? { logQuery: (query: string) => console.log(`[sql] ${query.slice(0, 90)}`) }
+      ? {
+          logQuery: (query: string) =>
+            console.log(`[sql] ${query.slice(0, 90)}`),
+        }
       : undefined;
   return drizzle(d1, { schema, logger });
 }
@@ -79,6 +89,21 @@ export async function countWhere(
 ): Promise<number> {
   const [row] = await db.select({ n: count() }).from(table).where(where);
   return row!.n;
+}
+
+/**
+ * Seçim listesinde ilişkili satır sayısı veren alt sorgu. Drizzle, tek tablolu sorguda
+ * `${tablo.sutun}` ifadesini tablo adı olmadan yazar; alt sorgu içinde `"id"` o zaman iç
+ * tabloya bağlanıp sayımı hep 0 yapar. Bu yüzden iki taraf da tablo adıyla yazılır.
+ */
+export function relatedCount(
+  foreignKey: AnyColumn,
+  parentKey: AnyColumn,
+): SQL<number> {
+  const qualified = (column: AnyColumn) =>
+    sql`${sql.identifier(getTableName(column.table))}.${sql.identifier(column.name)}`;
+  const child = sql.identifier(getTableName(foreignKey.table));
+  return sql<number>`(SELECT count(*) FROM ${child} WHERE ${qualified(foreignKey)} = ${qualified(parentKey)})`;
 }
 
 /** D1 sorgu başına en fazla 100 bağlı parametre kabul eder; uzun `IN (...)` listeleri bu boyutta parçalanır. */

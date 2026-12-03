@@ -72,7 +72,10 @@ export const orderItem = sqliteTable(
     lineTotal: decimal("lineTotal").notNull(),
     customization: json("customization"),
   },
-  (t) => [index("OrderItem_orderId_idx").on(t.orderId)],
+  (t) => [
+    index("OrderItem_variantId_idx").on(t.variantId),
+    index("OrderItem_orderId_idx").on(t.orderId),
+  ],
 );
 
 export const payment = sqliteTable(
@@ -171,9 +174,16 @@ export const returnRequest = sqliteTable(
   ],
 );
 
-export const returnRequestItem = sqliteTable("ReturnRequestItem", {
-  id: text("id").primaryKey().$defaultFn(newId),
-  returnRequestId: text("returnRequestId").notNull(),
-  orderItemId: text("orderItemId").notNull(),
-  quantity: integer("quantity").notNull(),
-});
+export const returnRequestItem = sqliteTable(
+  "ReturnRequestItem",
+  {
+    id: text("id").primaryKey().$defaultFn(newId),
+    returnRequestId: text("returnRequestId").notNull(),
+    orderItemId: text("orderItemId").notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [
+    index("ReturnRequestItem_returnRequestId_idx").on(t.returnRequestId),
+    index("ReturnRequestItem_orderItemId_idx").on(t.orderItemId),
+  ],
+);

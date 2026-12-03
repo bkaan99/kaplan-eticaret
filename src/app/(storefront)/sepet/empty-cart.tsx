@@ -3,7 +3,6 @@ import { formatMoney } from "@/shared/money";
 import {
   ArrowRightIcon,
   HeartIcon,
-  LeafIcon,
   TruckIcon,
 } from "@/components/storefront/icons";
 

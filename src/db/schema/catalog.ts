@@ -143,7 +143,10 @@ export const variantOptionValue = sqliteTable(
     variantId: text("variantId").notNull(),
     optionValueId: text("optionValueId").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.variantId, t.optionValueId] })],
+  (t) => [
+    index("VariantOptionValue_optionValueId_idx").on(t.optionValueId),
+    primaryKey({ columns: [t.variantId, t.optionValueId] }),
+  ],
 );
 
 export const productImage = sqliteTable(
@@ -160,6 +163,7 @@ export const productImage = sqliteTable(
       .$defaultFn(() => new Date()),
   },
   (t) => [
+    index("ProductImage_optionValueId_idx").on(t.optionValueId),
     index("ProductImage_productId_position_idx").on(t.productId, t.position),
   ],
 );
@@ -210,7 +214,10 @@ export const relatedProduct = sqliteTable(
     relatedProductId: text("relatedProductId").notNull(),
     position: integer("position").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.productId, t.relatedProductId] })],
+  (t) => [
+    index("RelatedProduct_relatedProductId_idx").on(t.relatedProductId),
+    primaryKey({ columns: [t.productId, t.relatedProductId] }),
+  ],
 );
 
 export const redirect = sqliteTable("Redirect", {
@@ -230,7 +237,10 @@ export const variantGroupPrice = sqliteTable(
     groupId: text("groupId").notNull(),
     price: decimal("price").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.variantId, t.groupId] })],
+  (t) => [
+    index("VariantGroupPrice_groupId_idx").on(t.groupId),
+    primaryKey({ columns: [t.variantId, t.groupId] }),
+  ],
 );
 
 export const tierPrice = sqliteTable(
@@ -243,6 +253,7 @@ export const tierPrice = sqliteTable(
     price: decimal("price").notNull(),
   },
   (t) => [
+    index("TierPrice_groupId_idx").on(t.groupId),
     unique("TierPrice_variantId_groupId_minQuantity_key").on(
       t.variantId,
       t.groupId,

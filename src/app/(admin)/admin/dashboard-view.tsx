@@ -1,5 +1,6 @@
 import { integer } from "@/shared/format";
 import Link from "next/link";
+import { isFeatureEnabled } from "@/config/features";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import {
   REPORT_PERIODS,
@@ -68,6 +69,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
       hint: "Başvuru incelemesi",
       icon: icons.dealer,
       count: data.attention.pendingDealers,
+      hidden: !isFeatureEnabled("b2b"),
     },
     {
       href: "/admin/urunler",
@@ -76,7 +78,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
       icon: icons.alert,
       count: data.attention.lowStock.length,
     },
-  ];
+  ].filter((task) => !task.hidden);
   const openTasks = tasks.reduce((sum, task) => sum + task.count, 0);
   const topMax = Math.max(1, ...data.topProducts.map((p) => p.quantity));
   const period = `Son ${data.periodDays} gün`;

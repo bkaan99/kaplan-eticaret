@@ -150,6 +150,11 @@ async function FooterMenu() {
   );
 }
 
+async function WorkingHours() {
+  const { workingHours } = await getCachedContactSettings();
+  return workingHours;
+}
+
 async function FooterContact() {
   const contact = await getCachedContactSettings();
   const whatsappHref = contact.whatsapp
@@ -231,7 +236,7 @@ async function FooterContact() {
       <li>
         <span className={`${contactRowClass} hover:text-slate-600`}>
           <ClockIcon width={20} height={20} className={contactIconClass} />
-          <span>{storefrontContact.workingHours}</span>
+          <span>{contact.workingHours}</span>
         </span>
       </li>
     </>
@@ -295,7 +300,9 @@ export function SiteFooter() {
                 Müşteri Desteği
               </span>
               <span className="text-[11px] text-white/70 sm:text-xs">
-                {storefrontContact.workingHours}
+                <Suspense fallback={null}>
+                  <WorkingHours />
+                </Suspense>
               </span>
             </div>
           </div>
