@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { InMemoryEventBus } from "@/shared/events/event-bus";
 import { asc, eq, like } from "drizzle-orm";
-import { product as productTable, productVariant, type Db } from "@/db";
+import { brand, product as productTable, productVariant, type Db } from "@/db";
+import { toCsv } from "@/shared/csv";
+import { IMPORT_TEMPLATES } from "./templates";
 import { createTestDb, type TestDb } from "../../../../tests/support/test-db";
 import { makeCategory } from "../../../../tests/support/factories";
 import { D1ProductAdminRepository } from "../catalog/product-admin.repository";
@@ -86,5 +88,30 @@ describe("ürün içe aktarma ve toplu güncelleme (veritabanı)", () => {
       ["100.50", 3],
       ["120.00", 9],
     ]);
+  });
+
+  it("indirilebilir şablonlar mağaza kataloğuyla olduğu gibi içe aktarılabilir", async () => {
+    // Şablon seed'deki kategori ve markaya göredir.
+    await makeCategory(db, {
+      name: "Klasik Turşular",
+      slug: "klasik-tursular",
+    });
+    await db.insert(brand).values({ name: "Kaplan", slug: "kaplan" });
+
+    const products = IMPORT_TEMPLATES.urunler;
+    const created = await importer.run(
+      toCsv(products.headers, products.rows),
+      { dryRun: false },
+      actor,
+    );
+    expect(created).toMatchObject({ created: 1, issues: [] });
+
+    const updates = IMPORT_TEMPLATES.guncelle;
+    const updated = await bulk.run(
+      toCsv(updates.headers, updates.rows),
+      { dryRun: false },
+      actor,
+    );
+    expect(updated.issues).toEqual([]);
   });
 });

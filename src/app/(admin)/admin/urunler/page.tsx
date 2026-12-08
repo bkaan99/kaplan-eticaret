@@ -163,6 +163,10 @@ async function ProductsContent({
   if (!user) return <AccessDenied />;
 
   const canWrite = user.permissions.includes(PERMISSIONS.PRODUCT_WRITE);
+  // İçe aktarma sayfası "İçe aktar" ya da "Stok güncelle" yetkisiyle açılır.
+  const canImport =
+    user.permissions.includes(PERMISSIONS.IMPORT_RUN) ||
+    user.permissions.includes(PERMISSIONS.INVENTORY_UPDATE);
   const service = getProductAdminService();
 
   const params = await searchParams;
@@ -226,7 +230,7 @@ async function ProductsContent({
         actions={
           <>
             <CsvDownloadLink href="/admin/disa-aktar/urunler" />
-            {canWrite ? (
+            {canImport ? (
               <Link
                 href="/admin/urunler/ice-aktar"
                 className={buttonVariants({ variant: "outline" })}

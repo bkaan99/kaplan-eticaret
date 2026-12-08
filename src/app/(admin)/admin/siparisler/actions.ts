@@ -2,6 +2,7 @@
 
 import { getAdminOrderService } from "@/modules/admin/container";
 import { runAdminAction, type AdminActionResult } from "@/modules/admin/action";
+import { hasPermission } from "@/modules/auth/authorization";
 import { PERMISSIONS } from "@/shared/permissions";
 
 const paths = (orderNumber: string) => [
@@ -52,7 +53,10 @@ export async function cancelOrderByStaffAction(
 ): Promise<AdminActionResult> {
   return runAdminAction(
     PERMISSIONS.ORDER_CANCEL,
-    (actor) => getAdminOrderService().cancel(orderNumber, actor),
+    (actor, user) =>
+      getAdminOrderService().cancel(orderNumber, actor, {
+        canRefund: hasPermission(user.permissions, PERMISSIONS.ORDER_REFUND),
+      }),
     paths(orderNumber),
   );
 }
@@ -61,7 +65,7 @@ export async function refundCancelledPaymentAction(
   orderNumber: string,
 ): Promise<AdminActionResult> {
   return runAdminAction(
-    PERMISSIONS.ORDER_CANCEL,
+    PERMISSIONS.ORDER_REFUND,
     (actor) =>
       getAdminOrderService().refundCancelledPayment(orderNumber, actor),
     paths(orderNumber),

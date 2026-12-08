@@ -71,10 +71,20 @@ export class BulkUpdateService {
 
   async run(
     csv: string,
-    options: { dryRun: boolean },
+    options: { dryRun: boolean; stockOnly?: boolean },
     actor: Actor,
   ): Promise<BulkUpdateReport> {
     const { headers, records } = parseCsvRecords(csv, normalizeHeader);
+
+    // Yalnızca stok yetkisi olan personel fiyatlara dokunamaz.
+    if (
+      options.stockOnly &&
+      headers.some((h) => h === "fiyat" || h === "indirimsiz_fiyat")
+    ) {
+      throw new ValidationError(
+        "Yalnızca stok güncelleme yetkiniz var; dosyadan fiyat ve indirimsiz_fiyat sütunlarını kaldırın",
+      );
+    }
 
     const missing = missingColumns(headers, ["sku"]);
     if (missing.length > 0) {

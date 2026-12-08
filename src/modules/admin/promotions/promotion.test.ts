@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PromotionService } from "./promotion.service";
+import type { PromotionRepository } from "./promotion.repository";
 import { createCampaignRule } from "../../checkout/discounts";
 import {
   campaignConfig,
@@ -102,5 +104,35 @@ describe("campaignInputSchema", () => {
         config: campaignConfig(threshold),
       }),
     ).not.toBeNull();
+  });
+});
+
+describe("PromotionService.saveCoupon", () => {
+  const actor = { userId: "admin", ip: null };
+  const input = { code: "YENI10", type: "PERCENT", value: 10, isActive: true };
+
+  function service(usedCount: number) {
+    const updates: string[] = [];
+    const repo = {
+      findCouponByCode: async () => null,
+      findCoupon: async (id: string) => ({ id, code: "ESKI10", usedCount }),
+      updateCoupon: async (id: string) => void updates.push(id),
+    } as unknown as PromotionRepository;
+    const audit = { log: async () => {}, purgeOlderThan: async () => 0 };
+    return { svc: new PromotionService(repo, audit), updates };
+  }
+
+  it("kullanılmış kuponun kodunu değiştirmeyi reddeder", async () => {
+    const { svc, updates } = service(3);
+    await expect(svc.saveCoupon("c1", input, actor)).rejects.toThrow(
+      "kodu değiştirilemez",
+    );
+    expect(updates).toEqual([]);
+  });
+
+  it("hiç kullanılmamış kuponun kodu değiştirilebilir", async () => {
+    const { svc, updates } = service(0);
+    await svc.saveCoupon("c1", input, actor);
+    expect(updates).toEqual(["c1"]);
   });
 });

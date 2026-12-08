@@ -45,6 +45,15 @@ export class PromotionService {
 
     let savedId: string;
     if (id) {
+      const current = await this.repository.findCoupon(id);
+      if (!current) throw new NotFoundError("Kupon");
+      // Siparişler kupona kodla bağlıdır (kişi başı limit, iptalde hakkın geri
+      // verilmesi); kullanılmış kuponun kodu değişirse bu bağ kopar.
+      if (current.usedCount > 0 && current.code !== input.code) {
+        throw new ConflictError(
+          "Kullanılmış kuponun kodu değiştirilemez; yeni bir kupon oluşturun",
+        );
+      }
       await this.repository.updateCoupon(id, input);
       savedId = id;
     } else {

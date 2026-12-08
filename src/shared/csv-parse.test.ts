@@ -61,4 +61,17 @@ describe("parseCsvRecords", () => {
       { sku: "B", fiyat: "" },
     ]);
   });
+
+  it("dışa aktarmanın formül korumasını (') geri alır; diğer kesme işaretlerine dokunmaz", () => {
+    const csv = toCsv(
+      ["sku", "indirimsiz_fiyat", "not"],
+      [["A1", "-", "'normal"]],
+    );
+    const { records } = parseCsvRecords(csv);
+    expect(records[0]).toEqual({
+      sku: "A1",
+      indirimsiz_fiyat: "-",
+      not: "'normal",
+    });
+  });
 });

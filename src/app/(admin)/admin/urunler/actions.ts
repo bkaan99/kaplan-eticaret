@@ -8,6 +8,7 @@ import {
 import { isAppError } from "@/shared/errors";
 import { reportError } from "@/shared/error-reporter";
 import { PERMISSIONS } from "@/shared/permissions";
+import { hasPermission } from "@/modules/auth/authorization";
 import { requirePermission } from "@/modules/auth/session";
 import { getClientIp } from "@/shared/rate-limit";
 import { revalidatePath } from "next/cache";
@@ -29,6 +30,17 @@ export async function saveProductAction(
     const user = await requirePermission(PERMISSIONS.PRODUCT_WRITE);
     const actor = { userId: user.id, ip: await getClientIp() };
     const service = getProductAdminService();
+
+    // Arşivlemek ürünü satıştan kaldırır; ayrı yetki ("Ürün arşivle") gerekir.
+    const status = (payload as { status?: unknown } | null)?.status;
+    if (
+      status === "ARCHIVED" &&
+      !hasPermission(user.permissions, PERMISSIONS.PRODUCT_DELETE) &&
+      !(id && (await service.get(id)).status === "ARCHIVED")
+    ) {
+      const message = "Ürünü arşivlemek için arşivleme yetkiniz olmalı";
+      return { ok: false, error: message, fieldErrors: { status: message } };
+    }
 
     let savedId = id;
     if (id) await service.update(id, payload, actor);
