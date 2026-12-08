@@ -27,16 +27,19 @@ export function AttributeModal({
   const [name, setName] = useState("");
   const [isFilterable, setIsFilterable] = useState(true);
 
+  // Modal her açıldığında form düzenlenen kayda göre sıfırlanır.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setError(null);
+      setName(editingAttribute?.name ?? "");
+      setIsFilterable(editingAttribute?.isFilterable ?? true);
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
-    if (editingAttribute) {
-      setName(editingAttribute.name);
-      setIsFilterable(editingAttribute.isFilterable);
-    } else {
-      setName("");
-      setIsFilterable(true);
-    }
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

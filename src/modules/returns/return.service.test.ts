@@ -104,6 +104,17 @@ class FakeRepo implements ReturnRepository {
   async reject() {
     return this.rejectResult;
   }
+  approvalClaimed = false;
+  releasedApprovals: string[] = [];
+  async claimApproval() {
+    if (this.approvalClaimed) return false;
+    this.approvalClaimed = true;
+    return true;
+  }
+  async releaseApproval(id: string) {
+    this.approvalClaimed = false;
+    this.releasedApprovals.push(id);
+  }
   async complete(
     _id: string,
     data: { amount: string; providerRef: string | null; restock: boolean },
@@ -300,6 +311,18 @@ describe("ReturnService", () => {
       service.approve("r1", { restock: false }, actor),
     ).rejects.toThrow("İade reddedildi");
     expect(repo.completed).toHaveLength(0);
+    expect(repo.releasedApprovals).toEqual(["r1"]);
+  });
+
+  it("aynı talep aynı anda iki kez onaylanırsa para bir kez iade edilir", async () => {
+    repo.request = requestRecord();
+    const results = await Promise.allSettled([
+      service.approve("r1", { restock: false }, actor),
+      service.approve("r1", { restock: false }, actor),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(refund).toHaveBeenCalledTimes(1);
+    expect(repo.completed).toHaveLength(1);
   });
 
   it("işlenmiş talebi tekrar onaylamaz", async () => {
@@ -323,6 +346,7 @@ describe("ReturnService", () => {
     expect(notified[0]!.amount).not.toBeNull();
 
     repo.request = requestRecord();
+    repo.approvalClaimed = false;
     await service.reject("r1", " Kullanılmış ürün ", actor);
     expect(notified[1]).toMatchObject({
       approved: false,

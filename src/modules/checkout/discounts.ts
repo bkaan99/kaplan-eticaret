@@ -13,8 +13,18 @@ export interface DiscountLineInput {
 
 export interface DiscountContext {
   lines: DiscountLineInput[];
-  /** İndirim öncesi ara toplam */
+  /** İndirim öncesi ara toplam (eşik/minimum tutar denetimleri buna bakar) */
   subtotal: Decimal;
+  /**
+   * Önceki kurallar uygulandıktan sonra kalan tutar. Sepet geneli yüzde indirimler
+   * bunun üzerinden hesaplanır; verilmezse `subtotal` kullanılır.
+   */
+  remaining?: Decimal;
+}
+
+/** Sepet geneli indirimin uygulanacağı taban: önceki indirimlerden sonra kalan tutar. */
+function remainingOf(context: DiscountContext): Decimal {
+  return context.remaining ?? context.subtotal;
 }
 
 export interface AppliedDiscount {
@@ -65,7 +75,7 @@ export class CouponRule implements DiscountRule {
     const amount = discountAmount(
       this.coupon.type,
       this.coupon.value,
-      context.subtotal,
+      remainingOf(context),
     );
     return amount.gt(0) ? { label: this.coupon.code, amount } : null;
   }
@@ -112,7 +122,7 @@ export class CartThresholdDiscountRule implements DiscountRule {
     const amount = discountAmount(
       this.config.type,
       this.config.value,
-      context.subtotal,
+      remainingOf(context),
     );
     return amount.gt(0) ? { label: this.name, amount } : null;
   }
@@ -184,8 +194,10 @@ export function createCampaignRule(campaign: {
 }
 
 /**
- * Kuralları sırayla uygular; toplam indirim ara toplamı aşamaz.
- * Her kural indirim öncesi sepete bakar (kümülatif yığılma sınırı dışında).
+ * Kuralları sırayla uygular; toplam indirim ara toplamı aşamaz. Eşik ve minimum
+ * tutar denetimleri indirim öncesi ara toplama bakar; sepet geneli yüzde indirimler
+ * ise önceki indirimlerden sonra KALAN tutara uygulanır (ör. %20 kampanya + %20
+ * kupon = %36, %40 değil). Kampanyalar önce, kupon en son uygulanır.
  */
 export function applyDiscountRules(
   rules: readonly DiscountRule[],
@@ -195,7 +207,10 @@ export function applyDiscountRules(
   let total = toDecimal(0);
 
   for (const rule of rules) {
-    const result = rule.apply(context);
+    const result = rule.apply({
+      ...context,
+      remaining: context.subtotal.minus(total),
+    });
     if (!result) continue;
 
     const remaining = context.subtotal.minus(total);

@@ -23,11 +23,6 @@ const envSchema = z
     PAYTR_MERCHANT_ID: optionalString,
     PAYTR_MERCHANT_KEY: optionalString,
     PAYTR_MERCHANT_SALT: optionalString,
-    /** Production'da PayTR test modunu açar (canlıya geçmeden önce deneme için) */
-    PAYTR_TEST_MODE: z
-      .enum(["true", "false"])
-      .default("false")
-      .transform((value) => value === "true"),
     /** Yüklenen dosyaların dizini; varsayılan ./uploads */
     UPLOAD_DIR: optionalString,
     /** R2 / CDN public kök (ör. https://cdn… veya r2.dev); boşsa /uploads */

@@ -10,6 +10,7 @@ import {
   stockReservation as reservations,
   type Db,
 } from "@/db";
+import { hasErrorText } from "./db-error";
 import { judgePaymentResult } from "./payment-result.policy";
 import type { PaymentResultInput } from "./order.repository";
 import type { PaymentOutcome } from "./order.types";
@@ -54,7 +55,7 @@ export class PaymentResultApplier {
       .set({
         status: verdict === "paid" ? "PAID" : "FAILED",
         rawPayload: input.rawPayload,
-        paidAt: input.success ? new Date() : null,
+        paidAt: verdict === "paid" ? new Date() : null,
       })
       .where(and(eq(payments.id, found.id), eq(payments.status, previous)))
       .run();
@@ -123,14 +124,7 @@ export class PaymentResultApplier {
             .update(orders)
             .set({ status: "PAID", paymentStatus: "PAID" })
             .where(eq(orders.id, orderId)),
-          ...(found.order.couponCode
-            ? [
-                db
-                  .update(coupons)
-                  .set({ usedCount: sql`${coupons.usedCount} + 1` })
-                  .where(eq(coupons.code, found.order.couponCode)),
-              ]
-            : []),
+          // Kupon hakkı sipariş oluşurken ayrıldı; burada tekrar sayılmaz.
           ...(found.order.cartId
             ? [db.delete(carts).where(eq(carts.id, found.order.cartId))]
             : []),
@@ -156,6 +150,15 @@ export class PaymentResultApplier {
               eq(reservations.status, "ACTIVE"),
             ),
           ),
+        // Ödeme alınamadı: sipariş oluşurken ayrılan kupon hakkı geri verilir.
+        ...(found.order.couponCode
+          ? [
+              db
+                .update(coupons)
+                .set({ usedCount: sql`max(${coupons.usedCount} - 1, 0)` })
+                .where(eq(coupons.code, found.order.couponCode)),
+            ]
+          : []),
         db
           .update(orders)
           .set({
@@ -221,25 +224,35 @@ export class PaymentResultApplier {
       return { kind: "paid-after-cancel", orderId };
     }
 
+    const revive = [
+      db
+        .update(reservations)
+        .set({ status: "CONSUMED" })
+        .where(eq(reservations.orderId, orderId)),
+      db
+        .update(orders)
+        .set({ status: "PAID", paymentStatus: "PAID", cancelledAt: null })
+        .where(eq(orders.id, orderId)),
+    ] as const;
     try {
-      await runBatch(db, [
-        db
-          .update(reservations)
-          .set({ status: "CONSUMED" })
-          .where(eq(reservations.orderId, orderId)),
-        db
-          .update(orders)
-          .set({ status: "PAID", paymentStatus: "PAID", cancelledAt: null })
-          .where(eq(orders.id, orderId)),
-        ...(couponCode
-          ? [
-              db
-                .update(coupons)
-                .set({ usedCount: sql`${coupons.usedCount} + 1` })
-                .where(eq(coupons.code, couponCode)),
-            ]
-          : []),
-      ]);
+      // İptalde geri verilen kupon hakkı yeniden alınır. Limit bu arada dolduysa
+      // ödemesi alınmış sipariş yine açılır; yalnızca sayaç artırılmaz.
+      if (couponCode) {
+        try {
+          await runBatch(db, [
+            ...revive,
+            db
+              .update(coupons)
+              .set({ usedCount: sql`${coupons.usedCount} + 1` })
+              .where(eq(coupons.code, couponCode)),
+          ]);
+        } catch (error) {
+          if (!hasErrorText(error, "KUPON_LIMIT")) throw error;
+          await runBatch(db, [...revive]);
+        }
+      } else {
+        await runBatch(db, [...revive]);
+      }
     } catch (error) {
       await this.returnStock(taken);
       throw error;

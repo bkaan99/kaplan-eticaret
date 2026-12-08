@@ -230,9 +230,12 @@ export function AdminSidebar({
     })).filter((section) => section.items.length > 0);
   }, [nav]);
 
-  useEffect(() => {
+  // Sayfa değişince mobil menü kapanır.
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
     setMobileOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     if (!mobileOpen) return;

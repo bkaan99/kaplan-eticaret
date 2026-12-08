@@ -137,6 +137,30 @@ describe("indirim kuralları", () => {
     expect(rule.apply(context)).toBeNull();
   });
 
+  it("yüzde indirimler üst üste toplanmaz, kalan tutara uygulanır", () => {
+    const rules = [
+      new CartThresholdDiscountRule("Kampanya %20", {
+        minSubtotal: 0,
+        type: "PERCENT",
+        value: 20,
+      }),
+      new CouponRule({
+        code: "KUPON20",
+        type: "PERCENT",
+        value: 20,
+        minSubtotal: 1000,
+      }),
+    ];
+    const { applied, total } = applyDiscountRules(rules, context);
+
+    // 1000 → %20 = 200; kalan 800 → %20 = 160. Toplam 360 (%36), 400 değil.
+    expect(applied.map((a) => a.amount.toFixed(2))).toEqual([
+      "200.00",
+      "160.00",
+    ]);
+    expect(total.toFixed(2)).toBe("360.00");
+  });
+
   it("birden fazla kuralı toplar ama ara toplamı aşmaz", () => {
     const rules = [
       new CouponRule({

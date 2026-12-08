@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PaymentRefunder } from "@/integrations/payment/payment-provider";
+import type { PaymentMethod } from "./order.types";
 import {
   CardRefundStrategy,
   ManualRefundStrategy,
@@ -63,7 +64,7 @@ describe("PaymentRefundStrategy", () => {
     expect(deferredStrat).toBeInstanceOf(ManualRefundStrategy);
 
     // Kayıtlı olmayan bir yöntem için ManualRefundStrategy döner
-    const fallbackStrat = registry.get("UNKNOWN" as any);
+    const fallbackStrat = registry.get("UNKNOWN" as PaymentMethod);
     expect(fallbackStrat).toBeInstanceOf(ManualRefundStrategy);
   });
 });

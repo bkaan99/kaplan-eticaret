@@ -34,18 +34,25 @@ export function SearchForm({ className = "" }: SearchFormProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const latestQueryRef = useRef("");
 
-  // Debounce mekanizması (1 saniye / 1000ms gecikme ile sunucuya istek atar)
-  useEffect(() => {
-    const trimmed = query.trim();
-    latestQueryRef.current = trimmed;
-
-    if (trimmed.length < 2) {
+  // Sorgu 2 karakterin altına inince sonuçlar render sırasında temizlenir
+  // (effect içinde setState zincirleme render'a yol açar).
+  const tooShort = query.trim().length < 2;
+  const [wasTooShort, setWasTooShort] = useState(tooShort);
+  if (tooShort !== wasTooShort) {
+    setWasTooShort(tooShort);
+    if (tooShort) {
       setResults([]);
       setTotalCount(0);
       setHasSearched(false);
       setIsOpen(false);
-      return;
     }
+  }
+
+  // Debounce mekanizması (1 saniye / 1000ms gecikme ile sunucuya istek atar)
+  useEffect(() => {
+    const trimmed = query.trim();
+    latestQueryRef.current = trimmed;
+    if (trimmed.length < 2) return;
 
     const timer = setTimeout(() => {
       startTransition(async () => {
