@@ -52,6 +52,25 @@ describe("BulkUpdateService", () => {
     });
   });
 
+  it("yalnızca stok yetkisinde fiyat sütunlu dosyayı reddeder, stok dosyasını uygular", async () => {
+    await expect(
+      service.run(
+        "sku;fiyat;stok\nTS-S;129,90;10",
+        { dryRun: false, stockOnly: true },
+        actor,
+      ),
+    ).rejects.toThrow("Yalnızca stok");
+    expect(repo.applied).toBeNull();
+
+    const report = await service.run(
+      "sku;stok\nTS-S;10",
+      { dryRun: false, stockOnly: true },
+      actor,
+    );
+    expect(report.issues).toEqual([]);
+    expect(repo.applied).toEqual([{ id: "v1", stockQuantity: 10 }]);
+  });
+
   it("fiyat ve stoğu günceller ve denetim yazar", async () => {
     const report = await service.run(
       "sku;fiyat;stok\nts-s;129,90;10\nTS-M;110;5",

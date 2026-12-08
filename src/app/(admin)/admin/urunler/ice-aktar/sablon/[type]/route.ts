@@ -1,76 +1,12 @@
 import { connection } from "next/server";
-import { requirePermission } from "@/modules/auth/session";
-import { isAppError } from "@/shared/errors";
+import { hasPermission } from "@/modules/auth/authorization";
+import { requireUser } from "@/modules/auth/session";
 import { toCsv } from "@/shared/csv";
 import { PERMISSIONS } from "@/shared/permissions";
-
-const TEMPLATES = {
-  urunler: {
-    headers: [
-      "urun_adi",
-      "kategori",
-      "marka",
-      "aciklama",
-      "durum",
-      "kdv",
-      "sku",
-      "barkod",
-      "fiyat",
-      "indirimsiz_fiyat",
-      "stok",
-      "secenek1",
-      "deger1",
-      "secenek2",
-      "deger2",
-      "gorsel",
-    ],
-    rows: [
-      [
-        "Basic Tişört",
-        "erkek-giyim",
-        "Nordik",
-        "Yumuşak pamuk",
-        "taslak",
-        20,
-        "TSORT-S-SIYAH",
-        "",
-        "299,90",
-        "",
-        25,
-        "Beden",
-        "S",
-        "Renk",
-        "Siyah",
-        "/placeholder.svg",
-      ],
-      [
-        "Basic Tişört",
-        "erkek-giyim",
-        "",
-        "",
-        "",
-        "",
-        "TSORT-M-SIYAH",
-        "",
-        "299,90",
-        "",
-        40,
-        "Beden",
-        "M",
-        "Renk",
-        "Siyah",
-        "",
-      ],
-    ],
-  },
-  guncelle: {
-    headers: ["sku", "fiyat", "indirimsiz_fiyat", "stok"],
-    rows: [
-      ["TSORT-S-SIYAH", "279,90", "349,90", 30],
-      ["TSORT-M-SIYAH", "", "-", 12],
-    ],
-  },
-} as const;
+import {
+  IMPORT_TEMPLATES,
+  type ImportTemplateType,
+} from "@/modules/admin/import/templates";
 
 export async function GET(
   _request: Request,
@@ -78,17 +14,17 @@ export async function GET(
 ) {
   await connection();
   const { type } = await context.params;
-  const template = TEMPLATES[type as keyof typeof TEMPLATES];
+  const template = IMPORT_TEMPLATES[type as ImportTemplateType];
   if (!template) return new Response("Bulunamadı", { status: 404 });
 
-  try {
-    await requirePermission(PERMISSIONS.IMPORT_RUN);
-  } catch (error) {
-    if (isAppError(error) && error.httpStatus === 403) {
-      return new Response("Yetkiniz yok", { status: 403 });
-    }
-    throw error;
-  }
+  // Stok şablonu "Stok güncelle" yetkisiyle de indirilebilir; diğerleri "İçe aktar" ister.
+  const user = await requireUser();
+  const allowed =
+    user.type === "STAFF" &&
+    (hasPermission(user.permissions, PERMISSIONS.IMPORT_RUN) ||
+      (type === "stok" &&
+        hasPermission(user.permissions, PERMISSIONS.INVENTORY_UPDATE)));
+  if (!allowed) return new Response("Yetkiniz yok", { status: 403 });
 
   return new Response(toCsv(template.headers, template.rows), {
     headers: {

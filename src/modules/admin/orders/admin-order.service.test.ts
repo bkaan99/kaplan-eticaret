@@ -166,6 +166,13 @@ describe("AdminOrderService", () => {
     expect(cancelByStaff).not.toHaveBeenCalled();
   });
 
+  it("iade yetkisi olmadan ödenmiş siparişi iptal ettirmez", async () => {
+    await expect(
+      service.cancel("SABC", actor, { canRefund: false }),
+    ).rejects.toThrow("iade yetkiniz");
+    expect(cancelByStaff).not.toHaveBeenCalled();
+  });
+
   it("iptali sipariş servisine devreder ve denetim kaydı yazar", async () => {
     await service.cancel("SABC", actor);
     expect(cancelByStaff).toHaveBeenCalledWith("SABC");

@@ -9,7 +9,12 @@ import { runImportAction, type ImportFormState } from "./actions";
 
 const initial: ImportFormState = { kind: "idle" };
 
-export function ImportForm() {
+export function ImportForm({
+  canImportProducts,
+}: {
+  /** "İçe aktar" yetkisi yoksa yalnızca SKU ile stok güncelleme sunulur. */
+  canImportProducts: boolean;
+}) {
   const [state, action, pending] = useActionState(runImportAction, initial);
 
   return (
@@ -17,9 +22,19 @@ export function ImportForm() {
       <form action={action} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm">
           <span>İşlem</span>
-          <Select name="mode" defaultValue="urunler" className="max-w-sm">
-            <option value="urunler">Yeni ürünleri içe aktar</option>
-            <option value="guncelle">Toplu fiyat / stok güncelle (SKU)</option>
+          <Select
+            name="mode"
+            defaultValue={canImportProducts ? "urunler" : "guncelle"}
+            className="max-w-sm"
+          >
+            {canImportProducts ? (
+              <option value="urunler">Yeni ürünleri içe aktar</option>
+            ) : null}
+            <option value="guncelle">
+              {canImportProducts
+                ? "Toplu fiyat / stok güncelle (SKU)"
+                : "Toplu stok güncelle (SKU)"}
+            </option>
           </Select>
         </label>
 

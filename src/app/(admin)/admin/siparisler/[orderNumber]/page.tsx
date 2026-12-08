@@ -36,19 +36,26 @@ async function OrderDetail({
   const transitions = allowedTransitions(order.status);
   const canUpdate = hasPermission(user.permissions, PERMISSIONS.ORDER_UPDATE);
   const canCancel = hasPermission(user.permissions, PERMISSIONS.ORDER_CANCEL);
+  const canRefund = hasPermission(user.permissions, PERMISSIONS.ORDER_REFUND);
+  const paid = order.paymentStatus === "PAID";
   const payment = order.payments[0];
 
   return (
     <OrderDetailView
       order={order}
       actions={
-        canUpdate || canCancel ? (
+        canUpdate || canCancel || canRefund ? (
           <OrderActions
             orderNumber={order.orderNumber}
             canProcess={canUpdate && transitions.includes("PROCESSING")}
             canShip={canUpdate && transitions.includes("SHIPPED")}
             canDeliver={canUpdate && transitions.includes("DELIVERED")}
-            canCancel={canCancel && isStaffCancellable(order.status)}
+            canCancel={
+              canCancel &&
+              isStaffCancellable(order.status) &&
+              // Ödenmiş siparişin iptali para iadesi yapar.
+              (!paid || canRefund)
+            }
             canConfirmBankTransfer={
               canUpdate &&
               payment?.method === "BANK_TRANSFER" &&
@@ -61,11 +68,11 @@ async function OrderDetail({
               order.status !== "CANCELLED"
             }
             canRefundCancelled={
-              canCancel &&
+              canRefund &&
               order.status === "CANCELLED" &&
               order.paymentStatus === "PAID"
             }
-            paid={order.paymentStatus === "PAID"}
+            paid={paid}
           />
         ) : null
       }

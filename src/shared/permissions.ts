@@ -41,9 +41,15 @@ export const PERMISSION_GROUPS: readonly {
     permissions: [
       { key: PERMISSIONS.PRODUCT_READ, label: "Ürünleri görüntüle" },
       { key: PERMISSIONS.PRODUCT_WRITE, label: "Ürün oluştur/düzenle" },
-      { key: PERMISSIONS.PRODUCT_DELETE, label: "Ürün sil" },
+      {
+        key: PERMISSIONS.PRODUCT_DELETE,
+        label: "Ürün arşivle (satıştan kaldır)",
+      },
       { key: PERMISSIONS.CATALOG_MANAGE, label: "Kategori ve nitelik yönet" },
-      { key: PERMISSIONS.INVENTORY_UPDATE, label: "Stok güncelle" },
+      {
+        key: PERMISSIONS.INVENTORY_UPDATE,
+        label: "Stok güncelle (SKU ile toplu stok)",
+      },
     ],
   },
   {

@@ -46,7 +46,7 @@ export const RETURN_REASONS = [
   "Ürün beklentimi karşılamadı",
   "Yanlış ürün gönderildi",
   "Ürün hasarlı veya kusurlu geldi",
-  "Beden/ölçü uymadı",
+  "Ambalaj açılmış veya sızdırmış",
   "Vazgeçtim",
   "Diğer",
 ] as const;

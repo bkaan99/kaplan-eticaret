@@ -10,8 +10,9 @@ import type {
   BulkUpdateReport,
   ProductImportReport,
 } from "@/modules/admin/import/import.types";
-import { requirePermission } from "@/modules/auth/session";
-import { isAppError } from "@/shared/errors";
+import { hasPermission } from "@/modules/auth/authorization";
+import { requireUser } from "@/modules/auth/session";
+import { ForbiddenError, isAppError } from "@/shared/errors";
 import { reportError } from "@/shared/error-reporter";
 import { PERMISSIONS } from "@/shared/permissions";
 import { getClientIp } from "@/shared/rate-limit";
@@ -32,10 +33,21 @@ export async function runImportAction(
   formData: FormData,
 ): Promise<ImportFormState> {
   try {
-    const user = await requirePermission(PERMISSIONS.IMPORT_RUN);
+    const user = await requireUser();
+    if (user.type !== "STAFF") throw new ForbiddenError();
+    const canImport = hasPermission(user.permissions, PERMISSIONS.IMPORT_RUN);
+    const canStock = hasPermission(
+      user.permissions,
+      PERMISSIONS.INVENTORY_UPDATE,
+    );
     const actor = { userId: user.id, ip: await getClientIp() };
 
     const mode = formData.get("mode") === "guncelle" ? "guncelle" : "urunler";
+    // Yeni ürün içe aktarma "İçe aktar" yetkisi ister; SKU ile toplu güncelleme
+    // "Stok güncelle" yetkisiyle de yapılabilir, ancak o zaman yalnızca stok.
+    if (mode === "urunler" ? !canImport : !canImport && !canStock) {
+      throw new ForbiddenError();
+    }
     const dryRun = formData.get("intent") !== "apply";
     const file = formData.get("file");
 
@@ -50,7 +62,11 @@ export async function runImportAction(
     const report =
       mode === "urunler"
         ? await getProductImportService().run(csv, { dryRun }, actor)
-        : await getBulkUpdateService().run(csv, { dryRun }, actor);
+        : await getBulkUpdateService().run(
+            csv,
+            { dryRun, stockOnly: !canImport },
+            actor,
+          );
 
     if (!dryRun) {
       invalidateStorefrontCaches();

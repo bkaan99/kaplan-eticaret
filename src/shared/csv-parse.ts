@@ -69,6 +69,15 @@ export function parseCsv(input: string): string[][] {
   return rows;
 }
 
+/**
+ * Dışa aktarmada (`escapeCsvCell`) formül olarak çalışabilecek hücrelerin başına
+ * eklenen `'` işaretini kaldırır; böylece kendi ürettiğimiz CSV (şablonlar, dışa
+ * aktarılan liste) geri içe aktarılabilir: `'-` → `-`.
+ */
+function stripFormulaGuard(value: string): string {
+  return /^'[=+\-@]/.test(value) ? value.slice(1) : value;
+}
+
 /** Başlık satırını anahtar olarak kullanıp nesne satırları üretir. */
 export function parseCsvRecords(
   input: string,
@@ -80,7 +89,9 @@ export function parseCsvRecords(
   const records = dataRows.map((cells) => {
     const record: Record<string, string> = {};
     headers.forEach((header, index) => {
-      if (header) record[header] = (cells[index] ?? "").trim();
+      if (header) {
+        record[header] = stripFormulaGuard((cells[index] ?? "").trim());
+      }
     });
     return record;
   });
