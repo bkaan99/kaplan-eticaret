@@ -25,10 +25,18 @@ export function AttributeValueModal({
   const { pending, error, run, setError } = useActionRunner();
   const [value, setValue] = useState("");
 
+  // Modal her açıldığında form düzenlenen kayda göre sıfırlanır.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setError(null);
+      setValue(editingValue?.value ?? "");
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
-    setValue(editingValue?.value ?? "");
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

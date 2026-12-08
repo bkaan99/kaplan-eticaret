@@ -6,6 +6,7 @@ import type { OrderAccess } from "../orders/order.service";
 import {
   createDefaultRefundRegistry,
   type PaymentRefundStrategyRegistry,
+  type RefundResult,
 } from "../orders/payment-refund-strategy";
 import type {
   ReturnOrderRecord,
@@ -131,15 +132,26 @@ export class ReturnService {
 
     const amount = this.refundAmount(request);
 
-    // Önce ödeme yöntemine uygun iade yapılır; başarısızsa talep açık kalır.
+    // Önce onay sahiplenilir: aynı talebi iki kez onaylamak parayı iki kez iade etmez.
+    if (!(await this.deps.returns.claimApproval(requestId))) {
+      throw new ConflictError("Bu talep zaten işlenmiş");
+    }
+
+    // Ödeme yöntemine uygun iade yapılır; başarısızsa talep yeniden açılır.
     // Havale/vadeli siparişlerde sağlayıcı çağrılmaz (manuel iade).
     const method = request.order.paymentMethod ?? "CARD";
-    const refund = await this.refundStrategies.get(method).refund({
-      orderId: request.order.id,
-      merchantOid: request.order.merchantOid,
-      amount,
-      method,
-    });
+    let refund: RefundResult;
+    try {
+      refund = await this.refundStrategies.get(method).refund({
+        orderId: request.order.id,
+        merchantOid: request.order.merchantOid,
+        amount,
+        method,
+      });
+    } catch (error) {
+      await this.deps.returns.releaseApproval(requestId);
+      throw error;
+    }
 
     await this.deps.returns.complete(requestId, {
       amount,

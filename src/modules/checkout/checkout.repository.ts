@@ -55,6 +55,17 @@ export interface CheckoutRepository {
   listActiveCampaigns(now: Date): Promise<CampaignRecord[]>;
 }
 
+/**
+ * Ürünün KDV oranı. Şemada zorunludur; yine de gelmezse sessizce yanlış bir değerle
+ * (ör. fiyatla) devam etmek yerine hata verilir: yanlış KDV faturaya yansır.
+ */
+function requireTaxRate(product: { name: string; taxRate?: Decimal }): Decimal {
+  if (!product.taxRate) {
+    throw new Error(`"${product.name}" için KDV oranı okunamadı`);
+  }
+  return product.taxRate;
+}
+
 export class D1CheckoutRepository implements CheckoutRepository {
   private readonly carts: Pick<CartRepository, "listItems">;
 
@@ -84,7 +95,7 @@ export class D1CheckoutRepository implements CheckoutRepository {
         name: item.product.name,
         status: item.product.status,
         trackInventory: item.product.trackInventory,
-        taxRate: item.product.taxRate ?? item.price,
+        taxRate: requireTaxRate(item.product),
         categoryId: item.product.categoryId ?? "",
         desi: item.product.desi ?? 0,
       },

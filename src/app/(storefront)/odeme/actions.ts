@@ -6,9 +6,7 @@ import { redirect } from "next/navigation";
 import { getCartIdentity } from "@/modules/cart/cart.session";
 import { checkoutSchema } from "@/modules/checkout/checkout.schema";
 import { getCheckoutService } from "@/modules/checkout/container";
-import { getDevPaymentProvider } from "@/integrations/payment/container";
 import { setOrderAccessCookie } from "@/modules/orders/order-access";
-import { getPaymentService } from "@/modules/orders/container";
 import { isAppError } from "@/shared/errors";
 import { reportError } from "@/shared/error-reporter";
 import {
@@ -103,27 +101,4 @@ export async function placeOrderAction(
   redirect(
     method === "CARD" ? `/odeme/ode/${orderNumber}` : `/siparis/${orderNumber}`,
   );
-}
-
-/** Geliştirme ortamında sahte ödeme sayfasından sonucu bildirir. */
-export async function devPaymentAction(formData: FormData): Promise<void> {
-  const provider = await getDevPaymentProvider();
-  if (!provider) return;
-
-  const orderNumber = text(formData, "orderNumber");
-  const lookupToken = text(formData, "lookupToken");
-  const status = text(formData, "status") === "success" ? "success" : "failed";
-  const amount = text(formData, "amount");
-
-  const totalAmount = String(Math.round(Number(amount) * 100));
-  const payload = {
-    merchant_oid: orderNumber,
-    status,
-    total_amount: totalAmount,
-    hash: provider.signPayload(orderNumber, status, totalAmount),
-  };
-
-  await getPaymentService().handleCallback(payload);
-  await setOrderAccessCookie(orderNumber, lookupToken);
-  redirect(`/siparis/${orderNumber}`);
 }

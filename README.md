@@ -10,7 +10,8 @@ PayTR ödeme, B2B bayi desteği, yönetim paneli ve temiz katmanlı mimari hedef
 
 - Node.js 22 veya üstü
 - npm
-- Docker (yerel PostgreSQL ve e-posta yakalayıcı için)
+- Cloudflare hesabı ve `wrangler` (canlıya alma için; yerelde D1 `.wrangler/state` altında çalışır)
+- İsteğe bağlı: e-postaları yerelde görmek için Mailpit gibi bir SMTP yakalayıcı
 
 ## Hızlı başlangıç
 
@@ -21,7 +22,7 @@ npm install
 npm run init-project
 ```
 
-Betik şunları yapar: site bilgilerini ve temayı sorar, `.env` üretir (`AUTH_SECRET` dahil), Docker ile PostgreSQL ve Mailpit'i başlatır, migration ve seed'i çalıştırır, ilk yönetici hesabını oluşturur.
+Betik şunları yapar: site bilgilerini ve temayı sorar, `.env` üretir (`AUTH_SECRET` dahil), yerel D1 veritabanına migration'ları uygular, seed'i çalıştırır ve ilk yönetici hesabını oluşturur.
 
 Ardından:
 
@@ -39,7 +40,7 @@ npm run dev      # uygulama  → http://localhost:3000
   - Personel ve roller: `/admin/personel`, `/admin/roller` (özel rol oluşturma, yetki seçimi)
   - Hesabım: adres defteri, profil/parola, verilerimi indir, hesabı sil (`/hesabim`)
   - Statik sayfalar: `/sayfa/<slug>`
-- Gelen e-postalar (Mailpit): http://localhost:8025
+- Gelen e-postalar (yerelde Mailpit kullanıyorsanız): http://localhost:8025
 - Sağlık kontrolü: `/api/health` ve `/api/health/ready`
 
 Yalnızca yapılandırma dosyalarını üretmek için: `npm run init-project -- --skip-infra`
@@ -56,11 +57,13 @@ Yalnızca yapılandırma dosyalarını üretmek için: `npm run init-project -- 
 | `npm test`                 | Birim testleri                                                  |
 | `npm run test:integration` | Entegrasyon testleri (ayrı test veritabanı kullanır)            |
 | `npm run test:e2e`         | Playwright uçtan uca testleri (önce `npm run build`)            |
-| `npm run db:up` / `down`   | Docker servislerini başlat / durdur                             |
-| `npm run db:migrate`       | Geliştirmede migration oluştur ve uygula                        |
-| `npm run db:deploy`        | Mevcut migration'ları uygula                                    |
-| `npm run db:seed`          | Roller, müşteri grupları ve demo katalog                        |
+| `npm run db:migrate-local` | `db/migrations` altındaki migration'ları yerel D1'e uygula      |
+| `npm run db:migrate-remote`| Migration'ları canlı D1'e uygula                                |
+| `npm run db:seed`          | Roller, müşteri grupları ve demo katalog (yerel D1)             |
+| `npm run db:seed-remote`   | Aynı seed'i canlı D1'e uygula                                   |
 | `npm run create-admin`     | `-- <e-posta> <parola>` ile yönetici oluştur/güncelle           |
+| `npm run preview`          | OpenNext ile Cloudflare Workers çalışma ortamında önizleme      |
+| `npm run deploy`           | Denetimlerden sonra Cloudflare'e yayınla                        |
 
 ## Yapı
 
@@ -72,8 +75,10 @@ src/
   integrations/   Dış servis adapter'ları (PayTR, kargo, ...)
   shared/         Ortak altyapı: env, db, hata, para, logger, kuyruk, rate limit, audit
   config/         Projeye özel: site.config, features, theme, project.json
-prisma/           Şema, migration, seed
-scripts/          init-project, create-admin
+src/db/          Drizzle şeması ve veritabanı erişimi (Cloudflare D1 / SQLite)
+db/migrations/    SQL migration'ları (stok ve kupon limiti koruma trigger'ları dahil)
+workers/          Queue tüketicisi (e-posta/SMS) ve Cron Trigger işleyicisi
+scripts/          init-project, create-admin, seed
 tests/            Test altyapısı
 docs/             Analiz ve mimari
 ```
@@ -83,10 +88,11 @@ docs/             Analiz ve mimari
 ```
 UI → Server Action / Route Handler (ince)
    → Service (iş kuralları)
-   → Repository (Prisma)  |  Integration adapter (PayTR, kargo, e-posta, ...)
+   → Repository (Drizzle + D1)  |  Integration adapter (PayTR, kargo, e-posta, ...)
 ```
 
-- Prisma yalnızca repository katmanında kullanılır.
+- Drizzle yalnızca repository katmanında kullanılır.
+- D1'de interaktif transaction yoktur: birlikte yazılması gereken işlemler tek `runBatch` çağrısında atomik yazılır; stok ve kupon limiti veritabanı trigger'larıyla korunur.
 - Servisler somut sınıfa değil arayüze bağımlıdır; bağımlılıklar modülün `container.ts` dosyasında bağlanır.
 - Yeni sağlayıcı (ödeme, kargo, ...) mevcut kod değiştirilmeden yeni bir adapter olarak eklenir.
 - Yetki kontrolleri rol adıyla değil **yetki anahtarıyla** yapılır (`src/shared/permissions.ts`).
@@ -124,7 +130,7 @@ Akış:
 **Ödeme yöntemleri (yalnızca onaylı bayiler):**
 
 - **Havale/EFT:** `src/config/project.json` içinde `site.b2b.bankAccounts` tanımlıysa görünür. Sipariş ödeme bekler, stok `bankTransferHoldHours` (varsayılan 72 saat) rezerve tutulur; yönetici sipariş sayfasından **Havale alındı** ile onaylar.
-- **Vadeli ödeme:** kredi limiti tanımlıysa görünür. Sipariş hemen onaylanır ve stok düşer; kullanılan kredi = ödenmemiş vadeli siparişler toplamıdır. Limit kontrolü aynı bayinin eşzamanlı siparişlerini sıraya sokan bir kilitle yapılır. Tahsilat **Tahsil edildi** ile işaretlenir.
+- **Vadeli ödeme:** kredi limiti tanımlıysa görünür. Sipariş hemen onaylanır ve stok düşer; kullanılan kredi = ödenmemiş vadeli siparişler toplamıdır. D1'de satır kilidi olmadığından limit sipariş yazılmadan önce ve yazıldıktan sonra yeniden denetlenir; eşzamanlı siparişlerle limit aşılırsa son sipariş geri alınır. Tahsilat **Tahsil edildi** ile işaretlenir.
 
 ```json
 {
@@ -148,14 +154,24 @@ Akış:
 
 ## Ödeme (PayTR)
 
-- `.env` içinde `PAYTR_MERCHANT_ID`, `PAYTR_MERCHANT_KEY`, `PAYTR_MERCHANT_SALT` tanımlıysa PayTR iFrame API kullanılır. Production'da zorunludur.
+- `PAYTR_MERCHANT_ID`, `PAYTR_MERCHANT_KEY`, `PAYTR_MERCHANT_SALT` tanımlıysa PayTR iFrame API kullanılır (canlıda Cloudflare gizli anahtarı olarak). Anahtarlar yoksa kart ile ödeme kapalıdır; havale/vadeli ödeme çalışmaya devam eder.
+- **Ödeme modu yönetim panelinden seçilir** (`/admin/odeme`, `SETTING_MANAGE` yetkisi):
+  - **Test modu (PayTR sandbox):** gerçek PayTR ödeme sayfası açılır, karttan para çekilmez; ödeme adımında "Test modu" uyarısı görünür. Kayıt yoksa varsayılan budur.
+  - **Canlı:** gerçek tahsilat. Seçmek için PayTR anahtarları tanımlı olmalı ve onay kutusu işaretlenmelidir.
+- Sahte (ödemesiz) ödeme modu yoktur; hiçbir modda ödeme alınmadan sipariş "ödendi" olmaz.
 - Bildirim (callback) adresi: `POST /api/payments/paytr/callback`. PayTR mağaza panelinde "Bildirim URL" olarak `https://<alan-adınız>/api/payments/paytr/callback` girilmelidir.
-- Anahtarlar **yoksa ve development ortamındaysa** sahte ödeme sağlayıcısı devreye girer: ödeme sayfası yerine, ödemeyi başarılı/başarısız saymanızı sağlayan yerel bir sayfa açılır. Gerçek tahsilat yapılmaz.
 - Callback idempotenttir ve imza doğrulaması zorunludur; tutar uyuşmazlığında ödeme kabul edilmez.
 - Süresi dolan ödeme bekleyen siparişler Cloudflare Cron (`/api/cron/release-expired`) ile iptal edilir ve rezerve stok serbest bırakılır.
 - E-posta ve SMS canlıda Cloudflare Queue tüketicisinde (`workers/app-worker.ts`) gönderilir.
 
-**Canlıya geçmeden önce** PayTR test modunda (`PAYTR_TEST_MODE=true`) gerçek bir sandbox ödemesi denenmelidir; alan biçimleri (tutar gösterimi, bildirim alanları) PayTR güncel dokümanıyla doğrulanmalıdır.
+**Canlıya geçmeden önce** panelde Test modu seçiliyken gerçek bir sandbox ödemesi denenmelidir; alan biçimleri (tutar gösterimi, bildirim alanları) PayTR güncel dokümanıyla doğrulanmalıdır.
+
+### İndirim, kupon ve iptal kuralları
+
+- Kampanyalar önceliğe göre, kupon en son uygulanır. Sepet geneli yüzde indirimler önceki indirimlerden **sonra kalan tutara** uygulanır (%20 kampanya + %20 kupon = %36). Toplam indirim ara toplamı aşamaz.
+- Kupon hakkı sipariş oluşurken ayrılır; ödeme başarısız olursa, süre dolarsa ya da sipariş iptal edilirse geri verilir. `maxUses` sınırı veritabanı trigger'ıyla korunur, eşzamanlı siparişler limiti aşamaz.
+- Kişi başı limit, iptal/iade edilmemiş siparişleri sayar; aynı sepetten açılıp ödemesi hâlâ beklenen sipariş sayılmaz (ödemeyi yarıda bırakıp tekrar deneyen müşteri engellenmez).
+- Sipariş iptali ve iade onayı önce koşullu güncellemeyle **sahiplenilir**; aynı anda gelen ikinci istek reddedilir, para ve stok bir kez iade edilir.
 
 ## Vitrin mimarisi
 
@@ -171,12 +187,12 @@ Akış:
 
 ## Görsel yükleme ve dosya depolama
 
-Ürün formundaki "Dosyadan yükle" JPEG/PNG/WebP/GIF kabul eder (en fazla 5 MB). Dosyalar `UPLOAD_DIR` (varsayılan `./uploads`) altında saklanır ve `/uploads/...` adresinden sunulur. **Production'da bu dizin kalıcı bir volume olmalıdır.** Farklı bir depolama (S3, R2) için `src/shared/storage/storage.ts` içindeki `FileStorage` arayüzünü uygulayıp `src/shared/storage/index.ts` içinde değiştirin.
+Ürün formundaki "Dosyadan yükle" JPEG/PNG/WebP/GIF kabul eder (en fazla 5 MB). Canlıda dosyalar Cloudflare R2'de (`r2-storage.ts`) saklanır; `UPLOADS_PUBLIC_BASE_URL` tanımlıysa oradan, değilse `/uploads/...` üzerinden sunulur. Yerelde `UPLOAD_DIR` (varsayılan `./uploads`) kullanılır. Farklı bir depolama için `src/shared/storage/storage.ts` içindeki `FileStorage` arayüzünü uygulayıp `src/shared/storage/index.ts` içinde değiştirin.
 
 ## Güvenlik notları
 
 - Parolalar argon2 ile saklanır; 5 hatalı girişte hesap 15 dakika kilitlenir.
-- Giriş ve diğer hassas uçlarda Postgres tabanlı rate limiting vardır.
+- Giriş ve diğer hassas uçlarda D1 tabanlı rate limiting vardır.
 - Oturum JWT'sinde yalnızca kimlik taşınır; yetkiler her istekte veritabanından okunur.
 - CSP'de `script-src 'unsafe-inline'` bulunur (Next.js satır içi betikleri için). Nonce tabanlı CSP tüm sayfaları dinamik yapacağından şimdilik tercih edilmedi.
 - `.env` dosyası git'e girmez; yalnızca `.env.example` takip edilir.
@@ -184,7 +200,7 @@ Akış:
 ## Test
 
 - **Birim:** iş kuralları, yapılandırma, yetki, kilitleme politikası. Veritabanı gerektirmez.
-- **Entegrasyon:** `<veritabanı>_test` adlı ayrı bir veritabanında çalışır, geliştirme verinize dokunmaz. Docker servisleri açık olmalıdır.
+- **Entegrasyon:** her test dosyası için tüm migration'ları uygulanmış bellek içi bir D1 (workerd) veritabanı açar; geliştirme verinize dokunmaz, ek servis gerektirmez.
 - **Uçtan uca (Playwright):** üretim derlemesine karşı kritik akışlar (gezinti, misafir sipariş, kayıt/giriş, admin). Yerelde yüklü Chrome ile: `E2E_BROWSER_CHANNEL=chrome npm run test:e2e`; yoksa önce `npx playwright install chromium`.
 - CI (`.github/workflows/ci.yml`) biçim, lint, tip, test, build ve uçtan uca adımlarını koşar.
 

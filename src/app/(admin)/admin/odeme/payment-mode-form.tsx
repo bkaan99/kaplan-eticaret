@@ -15,16 +15,10 @@ const OPTIONS: {
   needsPaytr: boolean;
 }[] = [
   {
-    mode: "FAKE",
-    description:
-      "Müşteri kartla ödemeyi seçince sahte bir ödeme sayfasına gider ve “başarılı” diyebilir. Gerçek para alınmaz, PayTR anahtarı gerekmez. Deneme ve eğitim içindir; ödeme sayfasında ve ödeme adımında “Test modu” uyarısı görünür.",
-    needsPaytr: false,
-  },
-  {
     mode: "PAYTR_TEST",
     description:
-      "Gerçek PayTR ödeme sayfası açılır ama PayTR’nin test (sandbox) modunda çalışır; kartlardan para çekilmez. Canlıya geçmeden önce PayTR bağlantısını denemek içindir.",
-    needsPaytr: true,
+      "PayTR’nin test (sandbox) modunda çalışır: müşteri gerçek PayTR ödeme sayfasını görür ama kartlardan para çekilmez. Siteyi denerken ve canlıya geçmeden önce bu modu kullanın; ödeme adımında “Test modu” uyarısı görünür.",
+    needsPaytr: false,
   },
   {
     mode: "LIVE",
@@ -106,9 +100,10 @@ export function PaymentModeForm({
         <span className="text-[12px] text-slate-600">
           {saved === "LIVE"
             ? "Müşterilerden gerçek ödeme alınıyor."
-            : saved === "PAYTR_TEST"
-              ? "PayTR sandbox: gerçek para çekilmiyor."
-              : "Gerçek ödeme alınmıyor; müşteriler sahte ödeme sayfasını görüyor."}
+            : "PayTR test modu: kartlardan gerçek para çekilmiyor."}
+          {!paytrConfigured
+            ? " PayTR anahtarları tanımlı olmadığı için kart ile ödeme şu an kapalı."
+            : null}
         </span>
       </div>
 
@@ -186,8 +181,8 @@ export function PaymentModeForm({
               />
               <span>
                 <strong>Canlıya alıyorum.</strong> Bu andan itibaren
-                müşterilerin kartlarından gerçek tahsilat yapılır. Sahte ödeme
-                sayfası kapanır; bekleyen test siparişleri ödenemez.
+                müşterilerin kartlarından gerçek tahsilat yapılır. Test modunda
+                açılmış, henüz ödenmemiş siparişler canlıda ödenemez.
               </span>
             </label>
           ) : null}
@@ -259,7 +254,7 @@ export function PaymentModeForm({
               yazın.
             </li>
             <li>
-              Önce <strong>PayTR test</strong> ile bir deneme siparişi verin,
+              Önce <strong>Test modu</strong> ile bir deneme siparişi verin,
               sonra <strong>Canlı</strong>’ya geçin.
             </li>
           </ol>

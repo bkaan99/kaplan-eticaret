@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { coupon, productVariant, type Db } from "@/db";
+import { coupon, payment, productVariant, type Db } from "@/db";
 import { createTestDb, type TestDb } from "../../../tests/support/test-db";
 import {
   makeCategory,
@@ -198,6 +198,12 @@ describe("D1OrderRepository", () => {
     expect(outcome.kind).toBe("amount-mismatch");
     const order = await repo.findByOrderNumber(created.orderNumber);
     expect(order?.status).not.toBe("PAID");
+    // Kabul edilmeyen ödemeye ödeme tarihi yazılmaz (FAILED + paidAt çelişkisi olmasın).
+    const [row] = await db
+      .select({ status: payment.status, paidAt: payment.paidAt })
+      .from(payment)
+      .where(eq(payment.merchantOid, created.merchantOid));
+    expect(row).toEqual({ status: "FAILED", paidAt: null });
   });
 
   it("başarısız ödemede rezervasyonu bırakır ve siparişi iptal eder", async () => {
@@ -340,7 +346,7 @@ describe("D1OrderRepository", () => {
     expect(outcome.kind).toBe("not-found");
   });
 
-  it("ödenmiş sipariş iptal edilince kupon hakkı geri verilir; ödenmemişte sayaç değişmez", async () => {
+  it("kupon hakkı sipariş oluşurken ayrılır, iptalde bir kez geri verilir", async () => {
     const code = `IADE${tag}`;
     await db
       .insert(coupon)
@@ -352,6 +358,7 @@ describe("D1OrderRepository", () => {
     const unpaid = await repo.createPendingOrder(
       newOrder(1, { couponCode: code }),
     );
+    expect(await used()).toBe(6);
     await repo.cancelOrder(unpaid.orderId, false);
     expect(await used()).toBe(5);
 
@@ -364,8 +371,103 @@ describe("D1OrderRepository", () => {
     expect(await used()).toBe(6);
     await repo.cancelOrder(paid.orderId, true);
     expect(await used()).toBe(5);
-    await repo.cancelOrder(paid.orderId, true).catch(() => undefined);
+    // İkinci iptal sahiplenemez: sayaç ve stok ikinci kez değişmez.
+    await expect(repo.cancelOrder(paid.orderId, true)).rejects.toThrow(
+      /iptal edilemez/,
+    );
     expect(await used()).toBe(5);
+  });
+
+  it("başarısız ödemede kupon hakkı geri verilir", async () => {
+    const code = `RED${tag}`;
+    await db
+      .insert(coupon)
+      .values({ code, type: "FIXED", value: d("10.00"), usedCount: 0 });
+    const created = await repo.createPendingOrder(
+      newOrder(1, { couponCode: code }),
+    );
+    await repo.applyPaymentResult({
+      ...success(created.merchantOid, newOrder(1).grandTotal),
+      success: false,
+    });
+    const [row] = await db.select().from(coupon).where(eq(coupon.code, code));
+    expect(row!.usedCount).toBe(0);
+  });
+
+  it("kupon limiti doluysa sipariş oluşmaz ve stok rezerve edilmez", async () => {
+    const code = `LIM${tag}`;
+    await db.insert(coupon).values({
+      code,
+      type: "FIXED",
+      value: d("10.00"),
+      maxUses: 1,
+      usedCount: 0,
+    });
+
+    await repo.createPendingOrder(newOrder(1, { couponCode: code }));
+    const before = await stock();
+    await expect(
+      repo.createPendingOrder(newOrder(1, { couponCode: code })),
+    ).rejects.toThrow(/limiti dolmuş/);
+    expect(await stock()).toEqual(before);
+
+    const [row] = await db.select().from(coupon).where(eq(coupon.code, code));
+    expect(row!.usedCount).toBe(1);
+  });
+
+  it("eşzamanlı siparişler kupon limitini aşamaz", async () => {
+    const code = `ESZ${tag}`;
+    await db.insert(coupon).values({
+      code,
+      type: "FIXED",
+      value: d("10.00"),
+      maxUses: 2,
+      usedCount: 0,
+    });
+
+    // Stok (3) yeterli; sınırlayan yalnızca kupon limiti (2) olmalı.
+    const results = await Promise.allSettled(
+      Array.from({ length: 3 }, () =>
+        repo.createPendingOrder(newOrder(1, { couponCode: code })),
+      ),
+    );
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
+    const [row] = await db.select().from(coupon).where(eq(coupon.code, code));
+    expect(row!.usedCount).toBe(2);
+  });
+
+  it("aynı sepetten ödemesi bekleyen siparişi kişi başı kullanımda saymaz", async () => {
+    const email = `sepet-${tag}@example.com`;
+    const code = `SEPET${tag}`;
+    const cartId = randomUUID();
+    const owner = { userId: null, email };
+
+    const pending = await repo.createPendingOrder(
+      newOrder(1, { email, couponCode: code, cartId }),
+    );
+
+    // Aynı sepetle yeniden deneme: bekleyen kendi siparişi sayılmaz.
+    expect(
+      await repo.countCouponUses(code, owner, { excludeCartId: cartId }),
+    ).toBe(0);
+    // Sepetsiz bekleyen sipariş her zaman sayılır.
+    await repo.createPendingOrder(newOrder(1, { email, couponCode: code }));
+    expect(
+      await repo.countCouponUses(code, owner, { excludeCartId: cartId }),
+    ).toBe(1);
+    // Başka sepetten (ya da sepet bilinmeden) bakılınca hepsi sayılır.
+    expect(
+      await repo.countCouponUses(code, owner, { excludeCartId: randomUUID() }),
+    ).toBe(2);
+    expect(await repo.countCouponUses(code, owner)).toBe(2);
+
+    // Ödendikten sonra aynı sepet için de kullanım sayılır.
+    await repo.applyPaymentResult(
+      success(pending.merchantOid, newOrder(1).grandTotal),
+    );
+    expect(
+      await repo.countCouponUses(code, owner, { excludeCartId: cartId }),
+    ).toBe(2);
   });
 
   it("kupon kullanımını e-posta ve üye bazında sayar", async () => {

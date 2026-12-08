@@ -32,13 +32,18 @@ export function CategoryModal({
   message,
 }: CategoryModalProps) {
   const [autoSlug, setAutoSlug] = useState(true);
+  // Modal her açıldığında: düzenleme modundaysa autoSlug false, yeni eklemede true.
+  // (Effect yerine render sırasında önceki değere göre ayarlanır.)
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setAutoSlug(!form.id);
+  }
+
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-
-    // Edit modundaysa autoSlug false, yeni ekleme ise true
-    setAutoSlug(!form.id);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();

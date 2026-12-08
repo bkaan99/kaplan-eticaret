@@ -56,13 +56,20 @@ export function IngredientModal({
 }: IngredientModalProps) {
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
 
+  // Geçici blob adresi, kırpma bittiğinde ya da yenisiyle değiştiğinde serbest bırakılır.
+  const pendingSrc = pendingCrop?.src;
+  useEffect(() => {
+    if (!pendingSrc?.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(pendingSrc);
+  }, [pendingSrc]);
+
   function clearPendingCrop() {
-    setPendingCrop((current) => {
-      if (current?.src.startsWith("blob:")) {
-        URL.revokeObjectURL(current.src);
-      }
-      return null;
-    });
+    setPendingCrop(null);
+  }
+
+  // Modal kapanınca bekleyen kırpma iptal edilir.
+  if (!isOpen && pendingCrop) {
+    setPendingCrop(null);
   }
 
   function openCropForFile(file: File) {
@@ -75,10 +82,7 @@ export function IngredientModal({
   }
 
   useEffect(() => {
-    if (!isOpen) {
-      clearPendingCrop();
-      return;
-    }
+    if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 

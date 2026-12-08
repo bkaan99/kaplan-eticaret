@@ -117,9 +117,12 @@ function StaffRow({
     roleIds.length !== member.roleIds.length ||
     roleIds.some((id) => !member.roleIds.includes(id));
 
-  useEffect(() => {
+  // Sunucudan gelen roller değişince yerel seçim onlarla eşitlenir.
+  const [syncedRoleIds, setSyncedRoleIds] = useState(member.roleIds);
+  if (syncedRoleIds !== member.roleIds) {
+    setSyncedRoleIds(member.roleIds);
     setRoleIds(member.roleIds);
-  }, [member.roleIds]);
+  }
 
   const roleNames = roles
     .filter((role) => member.roleIds.includes(role.id))
@@ -273,13 +276,21 @@ function InviteStaffModal({
   const [lastName, setLastName] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>([]);
 
+  // Modal her açıldığında form boşaltılır.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setError(null);
+      setEmail("");
+      setFirstName("");
+      setLastName("");
+      setRoleIds([]);
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
-    setEmail("");
-    setFirstName("");
-    setLastName("");
-    setRoleIds([]);
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

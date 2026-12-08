@@ -71,7 +71,7 @@ export class CheckoutPricingEngine {
       toDecimal(0),
     );
 
-    const rules = await this.collectRules(subtotal, couponCode, owner);
+    const rules = await this.collectRules(cartId, subtotal, couponCode, owner);
     const discountContext = {
       subtotal,
       lines: priced.map((entry) => ({
@@ -119,6 +119,7 @@ export class CheckoutPricingEngine {
   }
 
   private async collectRules(
+    cartId: string,
     subtotal: Decimal,
     couponCode: string | null,
     owner: { userId: string | null; email: string | null },
@@ -138,7 +139,12 @@ export class CheckoutPricingEngine {
     if (!couponCode) return { list, couponApplied: false };
 
     const coupon = await this.deps.checkout.findCoupon(couponCode);
-    await this.deps.validator.assertCouponUsable(coupon, subtotal, owner);
+    await this.deps.validator.assertCouponUsable(
+      coupon,
+      subtotal,
+      owner,
+      cartId,
+    );
 
     list.push(
       new CouponRule({

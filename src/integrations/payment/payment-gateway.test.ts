@@ -44,67 +44,57 @@ function setup(options: {
   paytrConfigured?: boolean;
   recorded?: string | null;
 }) {
-  const dev = fakeProvider("dev");
   const paytr = fakeProvider("paytr");
   const sandboxFlags: boolean[] = [];
   const gateway = new PaymentGateway({
     getMode: async () => options.mode,
     providerOf: async () => options.recorded ?? null,
-    dev,
     paytr: (sandbox) => {
       sandboxFlags.push(sandbox);
       return options.paytrConfigured === false ? null : paytr;
     },
   });
-  return { gateway, dev, paytr, sandboxFlags };
+  return { gateway, paytr, sandboxFlags };
 }
 
 describe("PaymentGateway.initiate", () => {
-  it("test modunda sahte sağlayıcıyı kullanır (PayTR anahtarı olmasa da)", async () => {
-    const { gateway, dev, paytr } = setup({ mode: "FAKE", paytrConfigured: false });
-    expect((await gateway.initiate(REQUEST)).paymentUrl).toBe("https://dev/pay");
-    expect(dev.initiate).toHaveBeenCalledTimes(1);
-    expect(paytr.initiate).not.toHaveBeenCalled();
-  });
-
   it("canlı modda PayTR'yi gerçek (sandbox olmayan) ayarla çağırır", async () => {
     const { gateway, paytr, sandboxFlags } = setup({ mode: "LIVE" });
     await gateway.initiate(REQUEST);
     expect(paytr.initiate).toHaveBeenCalledTimes(1);
-    expect(sandboxFlags).toContain(false);
+    expect(sandboxFlags).toEqual([false]);
   });
 
-  it("PayTR test modunda sandbox ile çağırır", async () => {
+  it("test modunda PayTR'yi sandbox ile çağırır", async () => {
     const { gateway, sandboxFlags } = setup({ mode: "PAYTR_TEST" });
     await gateway.initiate(REQUEST);
-    expect(sandboxFlags).toContain(true);
+    expect(sandboxFlags).toEqual([true]);
   });
 
-  it("canlı modda PayTR anahtarı yoksa sahte sağlayıcıya DÜŞMEZ, kart kapanır", async () => {
-    const { gateway, dev } = setup({ mode: "LIVE", paytrConfigured: false });
-    await expect(gateway.initiate(REQUEST)).rejects.toThrow(/kullanılamıyor/);
-    expect(dev.initiate).not.toHaveBeenCalled();
-  });
+  it.each(["LIVE", "PAYTR_TEST"] as const)(
+    "%s modunda PayTR anahtarı yoksa kart ödemesi kapanır (sahte ödemeye düşmez)",
+    async (mode) => {
+      const { gateway } = setup({ mode, paytrConfigured: false });
+      await expect(gateway.initiate(REQUEST)).rejects.toThrow(/kullanılamıyor/);
+    },
+  );
 });
 
 describe("PaymentGateway.verifyCallback", () => {
   const payload = { merchant_oid: "S1", status: "success" };
 
-  it("kayıtlı sağlayıcıya göre doğrular: dev ödeme yalnızca test modunda kabul edilir", async () => {
-    const fake = setup({ mode: "FAKE", recorded: "dev" });
-    await fake.gateway.verifyCallback(payload);
-    expect(fake.dev.verifyCallback).toHaveBeenCalledTimes(1);
-
-    const live = setup({ mode: "LIVE", recorded: "dev" });
-    await expect(live.gateway.verifyCallback(payload)).rejects.toThrow(/kapalı/);
-    expect(live.dev.verifyCallback).not.toHaveBeenCalled();
-  });
-
-  it("PayTR ile açılmış ödemenin bildirimi, mod sonradan test'e dönse de PayTR ile doğrulanır", async () => {
-    const { gateway, paytr, dev } = setup({ mode: "FAKE", recorded: "paytr" });
+  it("PayTR bildirimini PayTR ile doğrular", async () => {
+    const { gateway, paytr } = setup({ mode: "PAYTR_TEST", recorded: "paytr" });
     await gateway.verifyCallback(payload);
     expect(paytr.verifyCallback).toHaveBeenCalledTimes(1);
-    expect(dev.verifyCallback).not.toHaveBeenCalled();
+  });
+
+  it("eski sahte (dev) ödemenin bildirimi hiçbir modda kabul edilmez", async () => {
+    for (const mode of ["LIVE", "PAYTR_TEST"] as const) {
+      const { gateway, paytr } = setup({ mode, recorded: "dev" });
+      await expect(gateway.verifyCallback(payload)).rejects.toThrow(/desteklenmiyor/);
+      expect(paytr.verifyCallback).not.toHaveBeenCalled();
+    }
   });
 
   it("PayTR bildirimi anahtar yokken reddedilir", async () => {
@@ -118,16 +108,18 @@ describe("PaymentGateway.verifyCallback", () => {
 });
 
 describe("PaymentGateway.refund", () => {
-  it("iade, ödemenin kayıtlı sağlayıcısına gider (mod fark etmez)", async () => {
-    const real = setup({ mode: "FAKE", recorded: "paytr" });
-    await real.gateway.refund({ merchantOid: "S1", amount: "5.00" });
-    expect(real.paytr.refund).toHaveBeenCalledTimes(1);
-    expect(real.dev.refund).not.toHaveBeenCalled();
+  it("PayTR ödemesinin iadesi PayTR'ye gider", async () => {
+    const { gateway, paytr } = setup({ mode: "PAYTR_TEST", recorded: "paytr" });
+    await gateway.refund({ merchantOid: "S1", amount: "5.00" });
+    expect(paytr.refund).toHaveBeenCalledTimes(1);
+  });
 
-    const fake = setup({ mode: "LIVE", recorded: "dev" });
-    await fake.gateway.refund({ merchantOid: "S1", amount: "5.00" });
-    expect(fake.dev.refund).toHaveBeenCalledTimes(1);
-    expect(fake.paytr.refund).not.toHaveBeenCalled();
+  it("eski sahte (dev) ödemenin iadesi sağlayıcıya gitmez, yalnızca kaydedilir", async () => {
+    const { gateway, paytr } = setup({ mode: "LIVE", recorded: "dev" });
+    await expect(
+      gateway.refund({ merchantOid: "S1", amount: "5.00" }),
+    ).resolves.toEqual({ providerRef: "dev-S1" });
+    expect(paytr.refund).not.toHaveBeenCalled();
   });
 
   it("PayTR ödemesi anahtar yokken iade edilemez", async () => {

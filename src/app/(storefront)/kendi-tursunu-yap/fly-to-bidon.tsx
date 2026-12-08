@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { MAX_INGREDIENTS } from "@/modules/custom-pickle/custom-pickle.types";
@@ -57,13 +57,16 @@ function mouthPoint(): { x: number; y: number } | null {
  * Sabit overlay: her eklenen çeşitten eşit miktarda parça uçar
  * (tek çeşit tüm bidonu doldurmaz; 8’de ağzına kadar dolar).
  */
+const subscribeNothing = () => () => {};
+
 export function FlyToBidonOverlay() {
   const [shots, setShots] = useState<FlyShot[]>([]);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // Portal yalnızca tarayıcıda kurulur (sunucuda false, istemcide true).
+  const mounted = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     function onFly(event: Event) {

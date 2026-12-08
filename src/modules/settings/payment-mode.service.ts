@@ -42,7 +42,7 @@ export class PaymentModeService {
 
   async setMode(raw: unknown, actor: Actor): Promise<PaymentMode> {
     if (!isPaymentMode(raw)) throw new ValidationError("Geçersiz ödeme modu");
-    if (raw !== "FAKE" && !this.paytrConfigured()) {
+    if (raw === "LIVE" && !this.paytrConfigured()) {
       throw new ValidationError(
         "PayTR anahtarları tanımlı değil. Önce PAYTR_MERCHANT_ID, PAYTR_MERCHANT_KEY ve PAYTR_MERCHANT_SALT gizli anahtarlarını Cloudflare'de ekleyin.",
       );

@@ -96,6 +96,16 @@ class FakeOrders implements OrderRepository {
     this.appliedResults.push(input);
     return this.outcome;
   }
+  claims = 0;
+  released: string[] = [];
+  async claimCancellation() {
+    this.claims += 1;
+    return this.claims === 1 && this.order ? this.order.status : null;
+  }
+  async releaseCancellation(id: string) {
+    this.released.push(id);
+    this.claims = 0;
+  }
   async cancelOrder(id: string, refunded: boolean) {
     this.cancelled.push({ id, refunded });
   }
@@ -103,7 +113,12 @@ class FakeOrders implements OrderRepository {
     this.refunds.push(orderId);
   }
   async markCancelledRefunded(id: string) {
+    if (this.cancelledRefunded.includes(id)) return false;
     this.cancelledRefunded.push(id);
+    return true;
+  }
+  async revertCancelledRefunded(id: string) {
+    this.cancelledRefunded = this.cancelledRefunded.filter((x) => x !== id);
   }
   async releaseExpired() {
     return 0;
@@ -324,6 +339,33 @@ describe("OrderService", () => {
       "İade reddedildi",
     );
     expect(orders.cancelled).toHaveLength(0);
+    // Sahiplenme geri bırakılır; iptal yeniden denenebilir.
+    expect(orders.released).toEqual(["o1"]);
+  });
+
+  it("aynı anda gelen ikinci iptal iade yapmadan reddedilir", async () => {
+    orders.order = makeOrder({ status: "PAID", paymentStatus: "PAID" });
+
+    const results = await Promise.allSettled([
+      service.cancel("SABC123", { userId: "u1" }),
+      service.cancel("SABC123", { userId: "u1" }),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(provider.refund).toHaveBeenCalledTimes(1);
+    expect(orders.cancelled).toHaveLength(1);
+  });
+
+  it("iptal sonrası iade iki kez istenirse para bir kez iade edilir", async () => {
+    orders.order = makeOrder({ status: "CANCELLED", paymentStatus: "PAID" });
+
+    const results = await Promise.allSettled([
+      service.refundCancelledPayment("SABC123"),
+      service.refundCancelledPayment("SABC123"),
+    ]);
+
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(provider.refund).toHaveBeenCalledTimes(1);
   });
 
   it("iptalden sonra gelen ödemeyi iade eder, stoğa dokunan iptali çağırmaz", async () => {

@@ -7,6 +7,13 @@ import type {
 
 export type { InvoiceType, OrderStatus, PaymentStatus };
 
+/** Kargolanmamış, iptal edilebilir sipariş durumları. */
+export const CANCELLABLE_STATUSES = [
+  "PENDING_PAYMENT",
+  "PAID",
+  "PROCESSING",
+] as const satisfies readonly OrderStatus[];
+
 /** Ödeme yöntemleri tek kaynaktan (db/schema/enums) gelir. */
 export type PaymentMethod = PaymentMethodType;
 

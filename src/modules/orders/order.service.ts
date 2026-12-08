@@ -3,7 +3,7 @@ import { ConflictError, NotFoundError } from "@/shared/errors";
 import type { EventBus } from "@/shared/events/event-bus";
 import type { PaymentRefunder } from "@/integrations/payment/payment-provider";
 import type { OrderRepository } from "./order.repository";
-import type { OrderStatus, OrderView } from "./order.types";
+import { CANCELLABLE_STATUSES, type OrderView } from "./order.types";
 import {
   PaymentRefundStrategyRegistry,
   createDefaultRefundRegistry,
@@ -14,12 +14,6 @@ export interface OrderAccess {
   userId?: string | null;
   lookupToken?: string | null;
 }
-
-const CANCELLABLE: readonly OrderStatus[] = [
-  "PENDING_PAYMENT",
-  "PAID",
-  "PROCESSING",
-];
 
 function tokensMatch(
   expected: string,
@@ -106,8 +100,16 @@ export class OrderService {
       throw new ConflictError("Bu siparişte iade bekleyen ödeme yok");
     }
 
-    await this.refundPayment(order);
-    await this.orders.markCancelledRefunded(order.id);
+    // Önce sahiplenilir: iki personel aynı anda bassa da para bir kez iade edilir.
+    if (!(await this.orders.markCancelledRefunded(order.id))) {
+      throw new ConflictError("Bu siparişin iadesi zaten yapılıyor");
+    }
+    try {
+      await this.refundPayment(order);
+    } catch (error) {
+      await this.orders.revertCancelledRefunded(order.id);
+      throw error;
+    }
     await this.events.publish("order.cancelled", {
       orderId: order.id,
       refunded: true,
@@ -135,15 +137,34 @@ export class OrderService {
   }
 
   private async cancelOrder(order: OrderView): Promise<void> {
-    if (!CANCELLABLE.includes(order.status)) {
+    if (!(CANCELLABLE_STATUSES as readonly string[]).includes(order.status)) {
+      throw new ConflictError("Bu sipariş artık iptal edilemez");
+    }
+
+    // Önce iptal sahiplenilir: aynı anda gelen ikinci istek (çift tıklama, müşteri +
+    // personel) burada durur; iade ve stok iadesi yalnızca bir kez yapılır.
+    const previous = await this.orders.claimCancellation(order.id);
+    if (!previous) {
       throw new ConflictError("Bu sipariş artık iptal edilemez");
     }
 
     const paid = order.paymentStatus === "PAID";
+    let refunded = false;
+    try {
+      if (paid) {
+        await this.refundPayment(order);
+        refunded = true;
+      }
+      await this.orders.cancelOrder(order.id, paid, previous);
+    } catch (error) {
+      // İade yapılmadıysa sipariş eski durumuna döner, işlem tekrar denenebilir.
+      // İade yapıldıysa sipariş iptal kalır; para tekrar iade edilmesin.
+      if (!refunded) {
+        await this.orders.releaseCancellation(order.id, previous);
+      }
+      throw error;
+    }
 
-    if (paid) await this.refundPayment(order);
-
-    await this.orders.cancelOrder(order.id, paid);
     await this.events.publish("order.cancelled", {
       orderId: order.id,
       refunded: paid,

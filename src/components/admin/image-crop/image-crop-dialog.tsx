@@ -38,14 +38,19 @@ export function ImageCropDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setCrop({ x: 0, y: 0 });
-    setZoom(1);
-    setCroppedAreaPixels(null);
-    setBusy(false);
-    setError(null);
-  }, [open, imageSrc]);
+  // Diyalog açıldığında ya da görsel değiştiğinde kırpma durumu sıfırlanır.
+  const sessionKey = open ? imageSrc : null;
+  const [lastSessionKey, setLastSessionKey] = useState(sessionKey);
+  if (sessionKey !== lastSessionKey) {
+    setLastSessionKey(sessionKey);
+    if (open) {
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
+      setBusy(false);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;

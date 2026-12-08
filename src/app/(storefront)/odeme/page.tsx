@@ -66,13 +66,13 @@ async function CheckoutContent({
 
   return (
     <div className="flex flex-col gap-6">
-      {paymentMode === "FAKE" ? (
+      {paymentMode === "PAYTR_TEST" ? (
         <p
           role="status"
           className="rounded-theme border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
         >
           <strong>Test modu:</strong> Bu sitede şu an gerçek ödeme alınmaz. Kart
-          ile ödemede sahte bir ödeme sayfasına yönlendirilirsiniz.
+          ile ödemede PayTR test sayfası açılır; kartınızdan para çekilmez.
         </p>
       ) : null}
       <div className="grid gap-10 pb-24 lg:grid-cols-[1fr_360px] lg:pb-0">

@@ -23,10 +23,18 @@ export function BrandModal({
   const { pending, error, run, setError } = useActionRunner();
   const [name, setName] = useState("");
 
+  // Modal her açıldığında form düzenlenen kayda göre sıfırlanır.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) {
+      setError(null);
+      setName(editingBrand?.name ?? "");
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
-    setError(null);
-    setName(editingBrand?.name ?? "");
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

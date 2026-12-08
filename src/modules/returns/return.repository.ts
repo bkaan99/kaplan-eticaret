@@ -81,6 +81,13 @@ export interface ReturnRepository {
   list(status?: ReturnStatus): Promise<ReturnRequestRecord[]>;
   get(requestId: string): Promise<ReturnRequestRecord | null>;
   reject(requestId: string, adminNote: string | null): Promise<boolean>;
+  /**
+   * Onayı sahiplenir (REQUESTED → APPROVED). Başka bir istek önce aldıysa false:
+   * eşzamanlı iki onaydan yalnızca biri para iadesine geçer.
+   */
+  claimApproval(requestId: string): Promise<boolean>;
+  /** İade başarısız olunca sahiplenmeyi geri bırakır (APPROVED → REQUESTED). */
+  releaseApproval(requestId: string): Promise<void>;
   /** Talebi tamamlar, iade kaydı açar, isteğe bağlı stoğu geri yükler. */
   complete(
     requestId: string,
@@ -286,6 +293,32 @@ export class D1ReturnRepository implements ReturnRepository {
     return result.meta.changes > 0;
   }
 
+  async claimApproval(requestId: string): Promise<boolean> {
+    const result = await this.db()
+      .update(returnRequests)
+      .set({ status: "APPROVED" })
+      .where(
+        and(
+          eq(returnRequests.id, requestId),
+          eq(returnRequests.status, "REQUESTED"),
+        ),
+      )
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  async releaseApproval(requestId: string): Promise<void> {
+    await this.db()
+      .update(returnRequests)
+      .set({ status: "REQUESTED" })
+      .where(
+        and(
+          eq(returnRequests.id, requestId),
+          eq(returnRequests.status, "APPROVED"),
+        ),
+      );
+  }
+
   async complete(
     requestId: string,
     data: { amount: string; providerRef: string | null; restock: boolean },
@@ -302,14 +335,15 @@ export class D1ReturnRepository implements ReturnRepository {
     });
     if (!request) throw new NotFoundError("İade talebi");
 
-    // İdempotency kapısı: yalnızca REQUESTED talep tamamlanır.
+    // İdempotency kapısı: yalnızca açık (REQUESTED ya da onayı sahiplenilmiş
+    // APPROVED) talep tamamlanır.
     const claimed = await db
       .update(returnRequests)
       .set({ status: "COMPLETED", resolvedAt: new Date() })
       .where(
         and(
           eq(returnRequests.id, requestId),
-          eq(returnRequests.status, "REQUESTED"),
+          inArray(returnRequests.status, ["REQUESTED", "APPROVED"]),
         ),
       )
       .run();

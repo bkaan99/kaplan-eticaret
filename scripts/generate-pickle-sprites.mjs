@@ -1,7 +1,10 @@
-const fs = require("fs");
-const path = require("path");
-const zlib = require("zlib");
-const vm = require("vm");
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const raw = fs.readFileSync("src/app/(storefront)/kendi-tursunu-yap/tkk-sprites-raw.js", "utf8");
 

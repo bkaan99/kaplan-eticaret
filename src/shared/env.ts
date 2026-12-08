@@ -23,11 +23,6 @@ const envSchema = z
     PAYTR_MERCHANT_ID: optionalString,
     PAYTR_MERCHANT_KEY: optionalString,
     PAYTR_MERCHANT_SALT: optionalString,
-    /** Production'da PayTR test modunu açar (canlıya geçmeden önce deneme için) */
-    PAYTR_TEST_MODE: z
-      .enum(["true", "false"])
-      .default("false")
-      .transform((value) => value === "true"),
     /** Yüklenen dosyaların dizini; varsayılan ./uploads */
     UPLOAD_DIR: optionalString,
     /** R2 / CDN public kök (ör. https://cdn… veya r2.dev); boşsa /uploads */
@@ -68,7 +63,7 @@ const envSchema = z
     const anyPaytr = paytr.some(Boolean);
     const allPaytr = paytr.every(Boolean);
 
-    // Staging: üçü de boşsa DevPaymentProvider kullanılır.
+    // Üçü de boşsa kart ödemesi kapalıdır (havale/vadeli çalışmaya devam eder).
     // Kısmi tanımlı PayTR production'da reddedilir.
     if (anyPaytr && !allPaytr) {
       for (const [index, key] of (

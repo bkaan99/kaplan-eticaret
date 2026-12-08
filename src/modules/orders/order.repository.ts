@@ -30,12 +30,15 @@ import {
   type Db,
 } from "@/db";
 import { orderValues, orderWith, toView } from "./order.mapper";
+import { hasErrorText } from "./db-error";
 import { PaymentResultApplier } from "./payment-result.applier";
-import type {
-  CreatedOrder,
-  NewOrder,
-  OrderView,
-  PaymentOutcome,
+import {
+  CANCELLABLE_STATUSES,
+  type CreatedOrder,
+  type NewOrder,
+  type OrderStatus,
+  type OrderView,
+  type PaymentOutcome,
 } from "./order.types";
 
 export interface PaymentResultInput {
@@ -99,8 +102,23 @@ export interface OrderCreationRepository {
  * Sipariş yaşam döngüsü komutları (oluşturma ve iptal).
  */
 export interface OrderCommandRepository extends OrderCreationRepository {
-  /** Siparişi iptal eder; stoğu/rezervasyonu geri alır. İade ayrı yapılır. */
-  cancelOrder(orderId: string, markRefunded: boolean): Promise<void>;
+  /**
+   * İptali sahiplenir: sipariş iptal edilebilir durumdaysa tek koşullu UPDATE ile
+   * CANCELLED yapar ve önceki durumu döner; başka bir istek önce davrandıysa null.
+   * Eşzamanlı iki iptalden yalnızca biri iade/stok işlemine geçer.
+   */
+  claimCancellation(orderId: string): Promise<OrderStatus | null>;
+  /** Sahiplenilmiş iptali geri alır (ör. iade başarısız olduysa). */
+  releaseCancellation(orderId: string, previous: OrderStatus): Promise<void>;
+  /**
+   * Siparişi iptal eder; stoğu/rezervasyonu ve kupon hakkını geri verir. İade ayrı
+   * yapılır. `claimedFrom` verilmezse iptali kendisi sahiplenir.
+   */
+  cancelOrder(
+    orderId: string,
+    markRefunded: boolean,
+    claimedFrom?: OrderStatus,
+  ): Promise<void>;
 }
 
 /**
@@ -116,8 +134,13 @@ export interface OrderPaymentRepository {
  * Sipariş iade kayıt sözleşmesi.
  */
 export interface OrderRefundRepository {
-  /** İptal kalmış ama ödemesi alınmış siparişi iade edildi yapar (stoğa dokunmaz). */
-  markCancelledRefunded(orderId: string): Promise<void>;
+  /**
+   * İptal kalmış ama ödemesi alınmış siparişi iade edildi yapar (stoğa dokunmaz).
+   * Koşullu güncellemedir: sipariş bu durumda değilse (ör. başka istek aldıysa) false.
+   */
+  markCancelledRefunded(orderId: string): Promise<boolean>;
+  /** İade başarısız olunca `markCancelledRefunded` işaretini geri alır. */
+  revertCancelledRefunded(orderId: string): Promise<void>;
   recordRefund(
     orderId: string,
     amount: string,
@@ -138,9 +161,15 @@ export interface OrderReservationRepository {
  * Kupon kullanım sayılarını denetleme sözleşmesi.
  */
 export interface CouponUsageRepository {
+  /**
+   * Müşterinin kuponu kullandığı (iptal/iade edilmemiş) sipariş sayısı. `excludeCartId`
+   * verilirse o sepetten açılıp ödemesi hâlâ beklenen siparişler sayılmaz: ödemeyi
+   * yarıda bırakıp aynı sepetle tekrar deneyen müşteri kendi denemesine takılmaz.
+   */
   countCouponUses(
     code: string,
     owner: { userId: string | null; email: string },
+    options?: { excludeCartId?: string | null },
   ): Promise<number>;
 }
 
@@ -172,16 +201,7 @@ function generateOrderNumber(): string {
   return value;
 }
 
-/** Hata zincirinde (Drizzle `cause` ile sarar) verilen metin geçiyor mu? */
-function hasErrorText(error: unknown, text: string): boolean {
-  for (let e: unknown = error, depth = 0; e && depth < 4; depth++) {
-    if (String((e as { message?: unknown }).message ?? "").includes(text)) {
-      return true;
-    }
-    e = (e as { cause?: unknown }).cause;
-  }
-  return false;
-}
+const COUPON_LIMIT_MESSAGE = "Kuponun kullanım limiti dolmuş";
 
 export class D1OrderRepository implements OrderRepository {
   constructor(private readonly db: () => Db) {}
@@ -300,6 +320,9 @@ export class D1OrderRepository implements OrderRepository {
           .insert(orders)
           .values(orderValues(order, { orderId, orderNumber, lookupToken })),
         ...this.itemInserts(db, orderId, order.items),
+        // Kupon hakkı sipariş oluşurken ayrılır (0010 trigger'ı limiti aşırtmaz);
+        // ödeme başarısız olur ya da süre dolarsa iptalde geri verilir.
+        ...this.couponClaim(db, order.couponCode),
         db.insert(payments).values({
           orderId,
           provider: order.paymentProvider,
@@ -323,8 +346,23 @@ export class D1OrderRepository implements OrderRepository {
       if (hasErrorText(error, "STOK_YETERSIZ")) {
         throw new ConflictError(await this.insufficientStockMessage(tracked));
       }
+      if (hasErrorText(error, "KUPON_LIMIT")) {
+        throw new ConflictError(COUPON_LIMIT_MESSAGE);
+      }
       throw error;
     }
+  }
+
+  /** Kupon sayacını bir artıran işlem (kupon yoksa boş). */
+  private couponClaim(db: Db, couponCode: string | null) {
+    return couponCode
+      ? [
+          db
+            .update(coupons)
+            .set({ usedCount: sql`${coupons.usedCount} + 1` })
+            .where(eq(coupons.code, couponCode)),
+        ]
+      : [];
   }
 
   /** Reddedilen siparişte hangi ürünün yetmediğini bulur (kullanıcıya gösterilecek mesaj için). */
@@ -425,20 +463,16 @@ export class D1OrderRepository implements OrderRepository {
           merchantOid: orderNumber,
           dueAt: terms.dueAt,
         }),
-        ...(order.couponCode
-          ? [
-              db
-                .update(coupons)
-                .set({ usedCount: sql`${coupons.usedCount} + 1` })
-                .where(eq(coupons.code, order.couponCode)),
-            ]
-          : []),
+        ...this.couponClaim(db, order.couponCode),
         ...(order.cartId
           ? [db.delete(carts).where(eq(carts.id, order.cartId))]
           : []),
       ]);
     } catch (error) {
       await this.revertStockClaims(claimed, "deduct");
+      if (hasErrorText(error, "KUPON_LIMIT")) {
+        throw new ConflictError(COUPON_LIMIT_MESSAGE);
+      }
       throw error;
     }
 
@@ -553,7 +587,41 @@ export class D1OrderRepository implements OrderRepository {
     return new PaymentResultApplier(this.db).apply(input);
   }
 
-  async cancelOrder(orderId: string, markRefunded: boolean): Promise<void> {
+  async claimCancellation(orderId: string): Promise<OrderStatus | null> {
+    const db = this.db();
+    const [row] = await db
+      .select({ status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
+    if (!row) throw new NotFoundError("Sipariş");
+    if (!(CANCELLABLE_STATUSES as readonly string[]).includes(row.status)) {
+      return null;
+    }
+
+    const claimed = await db
+      .update(orders)
+      .set({ status: "CANCELLED", cancelledAt: new Date() })
+      .where(and(eq(orders.id, orderId), eq(orders.status, row.status)))
+      .run();
+    return claimed.meta.changes > 0 ? row.status : null;
+  }
+
+  async releaseCancellation(
+    orderId: string,
+    previous: OrderStatus,
+  ): Promise<void> {
+    await this.db()
+      .update(orders)
+      .set({ status: previous, cancelledAt: null })
+      .where(and(eq(orders.id, orderId), eq(orders.status, "CANCELLED")));
+  }
+
+  async cancelOrder(
+    orderId: string,
+    markRefunded: boolean,
+    claimedFrom?: OrderStatus,
+  ): Promise<void> {
     const db = this.db();
     const found = await db.query.order.findFirst({
       where: eq(orders.id, orderId),
@@ -564,17 +632,44 @@ export class D1OrderRepository implements OrderRepository {
     });
     if (!found) throw new NotFoundError("Sipariş");
 
+    // İptal sahiplenilmemişse burada sahiplenilir: aynı siparişi iki kez iptal edip
+    // stoğu/kuponu iki kez geri vermek mümkün olmaz.
+    const previous = claimedFrom ?? (await this.claimCancellation(orderId));
+    if (!previous) {
+      throw new ConflictError("Bu sipariş artık iptal edilemez");
+    }
+
+    try {
+      await runBatch(db, await this.cancellationOps(found, markRefunded));
+    } catch (error) {
+      if (!claimedFrom) await this.releaseCancellation(orderId, previous);
+      throw error;
+    }
+  }
+
+  /** İptalde geri alınacak stok/rezervasyon/kupon işlemleri ve son durum yazımı. */
+  private async cancellationOps(
+    found: {
+      id: string;
+      couponCode: string | null;
+      paymentStatus: string;
+      items: { variantId: string | null; quantity: number }[];
+      payments: { method: string }[];
+    },
+    markRefunded: boolean,
+  ): Promise<Parameters<typeof runBatch>[1]> {
+    const db = this.db();
+    const orderId = found.id;
+
     // Ödenmiş siparişte ve vadeli (stoğu doğrudan düşülmüş) siparişte stok geri yüklenir.
     const wasPaid = found.paymentStatus === "PAID";
     const stockConsumed = wasPaid || found.payments[0]?.method === "DEFERRED";
 
-    // Tüm operasyonlar önceden bilinir: tek batch (atomik).
     const ops: Parameters<typeof runBatch>[1] = [];
 
-    // Kupon sayacı ödeme alınınca ya da vadeli sipariş oluşunca artar; iptalde geri verilir.
-    const alreadyClosed =
-      found.status === "CANCELLED" || found.status === "REFUNDED";
-    if (found.couponCode && stockConsumed && !alreadyClosed) {
+    // Kupon hakkı sipariş oluşurken ayrılır; iptalde geri verilir. Çift iptal
+    // sahiplenme (claimCancellation) ile engellendiği için sayaç bir kez düşer.
+    if (found.couponCode) {
       ops.push(
         db
           .update(coupons)
@@ -643,17 +738,19 @@ export class D1OrderRepository implements OrderRepository {
       );
     }
 
+    // Ödeme durumu yalnızca iade yapıldıysa değişir: iptal sürerken gelen bir ödeme
+    // bildiriminin yazdığı PAID ezilmez (iade edilebilsin diye görünür kalır).
     ops.push(
       db
         .update(orders)
-        .set({
-          status: markRefunded ? "REFUNDED" : "CANCELLED",
-          paymentStatus: markRefunded ? "REFUNDED" : found.paymentStatus,
-          cancelledAt: new Date(),
-        })
+        .set(
+          markRefunded
+            ? { status: "REFUNDED", paymentStatus: "REFUNDED" }
+            : { status: "CANCELLED" },
+        )
         .where(eq(orders.id, orderId)),
     );
-    await runBatch(db, ops);
+    return ops;
   }
 
   async recordRefund(
@@ -688,11 +785,26 @@ export class D1OrderRepository implements OrderRepository {
     ]);
   }
 
-  async markCancelledRefunded(orderId: string): Promise<void> {
-    await this.db()
+  async markCancelledRefunded(orderId: string): Promise<boolean> {
+    const result = await this.db()
       .update(orders)
       .set({ status: "REFUNDED", paymentStatus: "REFUNDED" })
-      .where(and(eq(orders.id, orderId), eq(orders.status, "CANCELLED")));
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.status, "CANCELLED"),
+          eq(orders.paymentStatus, "PAID"),
+        ),
+      )
+      .run();
+    return result.meta.changes > 0;
+  }
+
+  async revertCancelledRefunded(orderId: string): Promise<void> {
+    await this.db()
+      .update(orders)
+      .set({ status: "CANCELLED", paymentStatus: "PAID" })
+      .where(and(eq(orders.id, orderId), eq(orders.status, "REFUNDED")));
   }
 
   async releaseExpired(now: Date): Promise<number> {
@@ -736,8 +848,13 @@ export class D1OrderRepository implements OrderRepository {
           )
           .limit(1);
         if (collected) continue;
-        await this.cancelOrder(orderId, false);
-        released += 1;
+        try {
+          await this.cancelOrder(orderId, false);
+          released += 1;
+        } catch (error) {
+          // Aynı anda başka bir istek (ör. müşteri iptali) siparişi kapattıysa atla.
+          if (!(error instanceof ConflictError)) throw error;
+        }
       }
     }
     return released;
@@ -746,6 +863,7 @@ export class D1OrderRepository implements OrderRepository {
   async countCouponUses(
     code: string,
     owner: { userId: string | null; email: string },
+    options: { excludeCartId?: string | null } = {},
   ): Promise<number> {
     const [row] = await this.db()
       .select({ n: count() })
@@ -758,6 +876,10 @@ export class D1OrderRepository implements OrderRepository {
             owner.userId ? eq(orders.userId, owner.userId) : undefined,
             eq(orders.guestEmail, owner.email),
           ),
+          // coalesce: sepeti olmayan (NULL) siparişler NOT(NULL) yüzünden düşmesin.
+          options.excludeCartId
+            ? sql`NOT (coalesce(${orders.cartId}, '') = ${options.excludeCartId} AND ${orders.status} = 'PENDING_PAYMENT')`
+            : undefined,
         ),
       );
     return row!.n;

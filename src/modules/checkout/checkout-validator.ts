@@ -155,6 +155,7 @@ export class CheckoutValidator {
     coupon: CouponRecord | null,
     subtotal: Decimal,
     owner: { userId: string | null; email: string | null },
+    cartId: string | null = null,
   ): Promise<void> {
     const now = this.deps.now();
 
@@ -176,10 +177,11 @@ export class CheckoutValidator {
       );
     }
     if (coupon.perCustomerLimit !== null && owner.email) {
-      const used = await this.deps.orders.countCouponUses(coupon.code, {
-        userId: owner.userId,
-        email: owner.email,
-      });
+      const used = await this.deps.orders.countCouponUses(
+        coupon.code,
+        { userId: owner.userId, email: owner.email },
+        { excludeCartId: cartId },
+      );
       if (used >= coupon.perCustomerLimit) {
         throw new ValidationError("Bu kuponu daha fazla kullanamazsınız");
       }

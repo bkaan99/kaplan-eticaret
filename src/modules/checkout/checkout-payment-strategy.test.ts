@@ -9,6 +9,7 @@ import {
   createDefaultCheckoutPaymentStrategies,
 } from "./checkout-payment-strategy";
 import type { CheckoutSettings } from "./checkout.types";
+import type { NewOrder, PaymentMethod } from "../orders/order.types";
 
 const defaultSettings: CheckoutSettings = {
   guestCheckoutEnabled: true,
@@ -55,7 +56,7 @@ describe("CheckoutPaymentStrategy", () => {
 
       const created = await strategy.placeOrder({
         orders,
-        newOrder: {} as any,
+        newOrder: {} as NewOrder,
         dealer: null,
         settings: defaultSettings,
         now: () => new Date(),
@@ -120,7 +121,7 @@ describe("CheckoutPaymentStrategy", () => {
 
       const created = await strategy.placeOrder({
         orders,
-        newOrder: {} as any,
+        newOrder: {} as NewOrder,
         dealer: {
           status: "APPROVED",
           creditLimit: "1000",
@@ -191,7 +192,7 @@ describe("CheckoutPaymentStrategy", () => {
       const now = new Date("2026-01-01T00:00:00Z");
       const created = await strategy.placeOrder({
         orders,
-        newOrder: {} as any,
+        newOrder: {} as NewOrder,
         dealer: {
           status: "APPROVED",
           creditLimit: "5000.00",
@@ -224,7 +225,7 @@ describe("CheckoutPaymentStrategy", () => {
       expect(registry.get("CARD").method).toBe("CARD");
       expect(registry.get("BANK_TRANSFER").method).toBe("BANK_TRANSFER");
       expect(registry.get("DEFERRED").method).toBe("DEFERRED");
-      expect(() => registry.get("INVALID" as any)).toThrow(
+      expect(() => registry.get("INVALID" as PaymentMethod)).toThrow(
         "Geçersiz ödeme yöntemi",
       );
     });
