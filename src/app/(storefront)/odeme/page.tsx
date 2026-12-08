@@ -64,9 +64,15 @@ async function CheckoutContent({
     throw error;
   }
 
+  const cardAvailable = paymentOptions.some(
+    (option) => option.method === "CARD" && option.available,
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      {paymentMode === "PAYTR_TEST" ? (
+      {/* Uyarı yalnızca kart ödemesi gerçekten açıkken gösterilir; PayTR anahtarı
+          yoksa kart kapalıdır ve "test sayfası açılır" demek yanıltıcı olur. */}
+      {paymentMode === "PAYTR_TEST" && cardAvailable ? (
         <p
           role="status"
           className="rounded-theme border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
