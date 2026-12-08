@@ -1,18 +1,19 @@
 /**
- * Ödeme modu — yönetim panelinden seçilir.
- * - FAKE: sahte ödeme sayfası. Gerçek tahsilat yok, PayTR anahtarı gerekmez (deneme/test).
- * - PAYTR_TEST: PayTR sandbox. PayTR anahtarı gerekir, gerçek tahsilat yok.
+ * Ödeme modu — yönetim panelinden (`/admin/odeme`) seçilir. Her iki mod da PayTR ile çalışır.
+ * - PAYTR_TEST: PayTR test (sandbox) modu. Gerçek ödeme sayfası açılır, karttan para çekilmez.
  * - LIVE: gerçek PayTR tahsilatı.
  */
-export const PAYMENT_MODES = ["FAKE", "PAYTR_TEST", "LIVE"] as const;
+export const PAYMENT_MODES = ["PAYTR_TEST", "LIVE"] as const;
 export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
-/** Kayıt yokken varsayılan: güvenli ve anahtarsız çalışan deneme modu. */
-export const DEFAULT_PAYMENT_MODE: PaymentMode = "FAKE";
+/**
+ * Kayıt yokken (ya da eski/bozuk kayıtta) varsayılan: test modu. Canlıya geçiş yalnızca
+ * yöneticinin panelden bilinçli seçimiyle olur; hiçbir durumda ödemesiz sipariş onaylanmaz.
+ */
+export const DEFAULT_PAYMENT_MODE: PaymentMode = "PAYTR_TEST";
 
 export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
-  FAKE: "Test modu (sahte ödeme)",
-  PAYTR_TEST: "PayTR test (sandbox)",
+  PAYTR_TEST: "Test modu (PayTR sandbox)",
   LIVE: "Canlı (gerçek ödeme)",
 };
 
@@ -20,14 +21,10 @@ export function isPaymentMode(value: unknown): value is PaymentMode {
   return (PAYMENT_MODES as readonly unknown[]).includes(value);
 }
 
-/** Bu mod için ödeme alacak sağlayıcı; anahtar yoksa kart ödemesi kapalı (`unavailable`). */
-export type ProviderKind = "dev" | "paytr" | "unavailable";
+/** Kart ödemesini alacak sağlayıcı; PayTR anahtarı yoksa kart ödemesi kapalı (`unavailable`). */
+export type ProviderKind = "paytr" | "unavailable";
 
-export function providerKindFor(
-  mode: PaymentMode,
-  paytrConfigured: boolean,
-): ProviderKind {
-  if (mode === "FAKE") return "dev";
+export function providerKindFor(paytrConfigured: boolean): ProviderKind {
   return paytrConfigured ? "paytr" : "unavailable";
 }
 

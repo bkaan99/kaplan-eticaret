@@ -45,12 +45,10 @@ export async function GET(
   const target = safeNextPath(next, fallback);
   const allowedPrefix = `/siparis/${orderNumber}`;
   const odemePrefix = `/odeme/ode/${orderNumber}`;
-  const odemeDevPrefix = `/odeme/gelistirme/${orderNumber}`;
   const safeTarget =
     target === allowedPrefix ||
     target.startsWith(`${allowedPrefix}?`) ||
-    target.startsWith(odemePrefix) ||
-    target.startsWith(odemeDevPrefix)
+    target.startsWith(odemePrefix)
       ? target
       : fallback;
 

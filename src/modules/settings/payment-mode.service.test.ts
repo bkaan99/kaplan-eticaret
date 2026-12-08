@@ -19,17 +19,18 @@ function repo(initial: string | null): PaymentModeRepository & { saved: string[]
 const actor = { userId: "admin-1", ip: "1.1.1.1" };
 
 describe("PaymentModeService", () => {
-  it("kayıt yokken veya bozuk kayıtta varsayılan test modudur", async () => {
-    expect(await new PaymentModeService(repo(null), () => true).get()).toBe("FAKE");
-    expect(await new PaymentModeService(repo("bozuk"), () => true).get()).toBe("FAKE");
+  it("kayıt yokken, bozuk ya da eski (FAKE) kayıtta varsayılan PayTR test modudur", async () => {
+    for (const raw of [null, "bozuk", "FAKE"]) {
+      expect(await new PaymentModeService(repo(raw), () => true).get()).toBe("PAYTR_TEST");
+    }
   });
 
   it("modu kaydeder, hemen yansıtır ve denetim kaydı bırakır", async () => {
     const audit = { log: vi.fn(async () => {}), purgeOlderThan: async () => 0 };
-    const store = repo("FAKE");
+    const store = repo("PAYTR_TEST");
     const service = new PaymentModeService(store, () => true, audit);
 
-    expect(await service.get()).toBe("FAKE");
+    expect(await service.get()).toBe("PAYTR_TEST");
     await service.setMode("LIVE", actor);
 
     expect(await service.get()).toBe("LIVE");
@@ -38,7 +39,7 @@ describe("PaymentModeService", () => {
       expect.objectContaining({
         action: "settings.payment_mode.update",
         actorId: "admin-1",
-        before: expect.objectContaining({ mode: "FAKE" }),
+        before: expect.objectContaining({ mode: "PAYTR_TEST" }),
         after: expect.objectContaining({ mode: "LIVE" }),
       }),
     );
@@ -46,19 +47,24 @@ describe("PaymentModeService", () => {
 
   it("aynı modu tekrar kaydedince denetim kaydı eklemez", async () => {
     const audit = { log: vi.fn(async () => {}), purgeOlderThan: async () => 0 };
-    await new PaymentModeService(repo("FAKE"), () => true, audit).setMode("FAKE", actor);
+    await new PaymentModeService(repo("LIVE"), () => true, audit).setMode("LIVE", actor);
     expect(audit.log).not.toHaveBeenCalled();
   });
 
-  it("PayTR anahtarı yokken canlı veya PayTR test seçilemez, test modu seçilebilir", async () => {
-    const store = repo("FAKE");
+  it("PayTR anahtarı yokken canlı seçilemez, test modu seçilebilir", async () => {
+    const store = repo("LIVE");
     const service = new PaymentModeService(store, () => false);
 
     await expect(service.setMode("LIVE", actor)).rejects.toThrow(/anahtarları tanımlı değil/);
-    await expect(service.setMode("PAYTR_TEST", actor)).rejects.toThrow(/anahtarları tanımlı değil/);
     expect(store.saved).toEqual([]);
 
-    await expect(service.setMode("FAKE", actor)).resolves.toBe("FAKE");
+    await expect(service.setMode("PAYTR_TEST", actor)).resolves.toBe("PAYTR_TEST");
+  });
+
+  it("kaldırılan sahte ödeme modu (FAKE) seçilemez", async () => {
+    await expect(
+      new PaymentModeService(repo(null), () => true).setMode("FAKE", actor),
+    ).rejects.toThrow(/Geçersiz/);
   });
 
   it("geçersiz modu reddeder", async () => {

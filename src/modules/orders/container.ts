@@ -1,17 +1,14 @@
 import { getDb } from "@/shared/db";
 import { getEventBus } from "@/shared/events";
 import { getSiteUrl } from "@/shared/site-url";
-import {
-  getDevPaymentProvider,
-  getPaymentProvider,
-} from "@/integrations/payment/container";
+import { getPaymentProvider } from "@/integrations/payment/container";
 import { getNotificationService } from "../notifications/container";
 import { D1OrderRepository } from "./order.repository";
 import { OrderService } from "./order.service";
 import { PaymentService } from "./payment.service";
 
 // Geriye dönük uyumluluk için payment provider re-export'ları:
-export { getDevPaymentProvider, getPaymentProvider };
+export { getPaymentProvider };
 
 export const orderRepository = new D1OrderRepository(getDb);
 

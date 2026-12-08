@@ -36,7 +36,7 @@ export async function getCheckoutService(): Promise<CheckoutService> {
       guestCheckoutEnabled: features.guestCheckout,
       reservationMinutes: siteConfig.inventory.reservationMinutes,
       shippingTaxRate: shipping.taxRate ?? siteConfig.shipping.taxRate,
-      paymentProvider: cardProvider === "paytr" ? "paytr" : "dev",
+      paymentProvider: "paytr",
       cardPaymentAvailable: cardProvider !== "unavailable",
       requireDealer: siteConfig.salesMode === "b2b",
       bankTransferConfigured: siteConfig.b2b.bankAccounts.length > 0,

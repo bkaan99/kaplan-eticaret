@@ -68,7 +68,7 @@ const envSchema = z
     const anyPaytr = paytr.some(Boolean);
     const allPaytr = paytr.every(Boolean);
 
-    // Staging: üçü de boşsa DevPaymentProvider kullanılır.
+    // Üçü de boşsa kart ödemesi kapalıdır (havale/vadeli çalışmaya devam eder).
     // Kısmi tanımlı PayTR production'da reddedilir.
     if (anyPaytr && !allPaytr) {
       for (const [index, key] of (

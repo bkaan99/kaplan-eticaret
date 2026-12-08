@@ -47,7 +47,7 @@ test.describe("vitrin", () => {
     await page.getByLabel(/ön bilgilendirme formunu/i).check();
     await page.getByRole("button", { name: "Ödemeye geç" }).click();
 
-    await expect(page).toHaveURL(/\/odeme\/(gelistirme|ode)\//);
+    await expect(page).toHaveURL(/\/odeme\/ode\//);
     await page.getByRole("button", { name: "Ödemeyi başarılı say" }).click();
 
     await expect(page).toHaveURL(/\/siparis\//);
