@@ -2,9 +2,7 @@
 
 import Image from "next/image";
 import {
-  entryRangeGrams,
   FULL_SHARE,
-  SHARE_STEP,
   shareToGrams,
   stepGrams,
 } from "@/modules/custom-pickle/custom-pickle.shares";
@@ -29,7 +27,6 @@ export function RatioStep({ builder }: { builder: CustomPickleBuilderState }) {
   } = builder;
   const weight = size?.weightGram ?? null;
   const step = stepGrams(weight);
-  const entry = entryRangeGrams(weight);
   const totalGrams = shareToGrams(FULL_SHARE, weight);
   const filledGrams = shareToGrams(filled, weight);
   const remainingGrams = totalGrams - filledGrams;
@@ -42,9 +39,8 @@ export function RatioStep({ builder }: { builder: CustomPickleBuilderState }) {
       done={vegetables.length > 0 && isFull}
     >
       <p className="-mt-2 text-sm text-slate-600">
-        Her dokunuş {formatGrams(step)} ekler veya çıkarır. Yeni çeşit{" "}
-        {entry.min.toLocaleString("tr-TR")}–{formatGrams(entry.max)} ile girer.
-        Bidon doluyken artırdığınız çeşit en büyük paydan alır.
+        Seçtiğiniz sebzeler otomatik eşit paylaştırılır. İsterseniz her dokunuşla{" "}
+        {formatGrams(step)} ekleyip çıkarabilirsiniz.
       </p>
       {vegetables.length === 0 ? (
         <p className="rounded-xl bg-[#f4f5f0] px-4 py-5 text-center text-sm text-slate-500">
@@ -82,7 +78,7 @@ export function RatioStep({ builder }: { builder: CustomPickleBuilderState }) {
                       <button
                         type="button"
                         aria-label={`${item.name} gramajını ${formatGrams(step)} azalt`}
-                        disabled={share <= SHARE_STEP}
+                        disabled={share <= 1}
                         onClick={() => changeShare(item.id, -1)}
                         className="inline-flex h-11 w-11 min-h-11 items-center justify-center rounded-full border border-slate-200 text-primary disabled:opacity-30"
                       >

@@ -23,7 +23,7 @@ function render(
   props: { isCustomPickle?: boolean } = {},
 ) {
   const form = {
-    options: axis ? [{ name: axis, values: "3 kg, 5 kg" }] : [],
+    options: axis ? [{ name: axis, values: "3 LT, 5 LT" }] : [],
     variants,
     updateVariant: vi.fn(),
     variantEditor: {
@@ -50,18 +50,18 @@ describe("ProductVariantsList", () => {
   const sized = [
     row({
       id: "a",
-      sku: "TURSU-3KG",
+      sku: "TURSU-3LT",
       price: "249.90",
       compareAtPrice: "299.90",
       stockQuantity: "10",
-      optionValues: { Boyut: "3 kg" },
+      optionValues: { Boyut: "3 LT" },
     }),
     row({
       id: "b",
-      sku: "TURSU-5KG",
+      sku: "TURSU-5LT",
       price: "379.90",
       stockQuantity: "4",
-      optionValues: { Boyut: "5 kg" },
+      optionValues: { Boyut: "5 LT" },
     }),
   ];
 
@@ -73,8 +73,8 @@ describe("ProductVariantsList", () => {
     expect(html.match(/Eski fiyat \(₺\)/g)).toHaveLength(2);
     expect(html).toContain('value="249.90"');
     expect(html).toContain('value="379.90"');
-    expect(html).toContain('value="3 kg"');
-    expect(html).toContain('value="5 kg"');
+    expect(html).toContain('value="3 LT"');
+    expect(html).toContain('value="5 LT"');
   });
 
   it("eski fiyat doluysa indirim yüzdesini gösterir", () => {
@@ -84,8 +84,8 @@ describe("ProductVariantsList", () => {
 
   it("hızlı ekle düğmelerinde var olan boyutu işaretler", () => {
     const html = render(sized, "Boyut");
-    expect(html).toContain("✓ 3 kg");
-    expect(html).toContain("+ 10 kg");
+    expect(html).toContain("✓ 3 LT");
+    expect(html).toContain("+ 10 LT");
   });
 
   it("pasif varyantı belirgin gösterir, yeniden satışa alma ve silme sunar", () => {
@@ -124,11 +124,11 @@ describe("ProductVariantsList", () => {
   it("istemci doğrulama hatasını ilgili alanın altında gösterir", () => {
     const html = render(sized, "Boyut", {
       variantIssues: {
-        1: { price: "Fiyat girin", value: "Ad yazın (örn. 3 kg)" },
+        1: { price: "Fiyat girin", value: "Ad yazın (örn. 3 LT)" },
       },
     });
     expect(html).toContain("Fiyat girin");
-    expect(html).toContain("Ad yazın (örn. 3 kg)");
+    expect(html).toContain("Ad yazın (örn. 3 LT)");
   });
 
   it("sunucudan dönen alan hatasını gösterir", () => {
@@ -145,24 +145,24 @@ describe("ProductVariantsList", () => {
         sku: "KTY-3",
         price: "249.90",
         stockQuantity: "150",
-        optionValues: { Boyut: "3 kg bidon" },
+        optionValues: { Boyut: "3 LT bidon" },
       }),
       row({
         id: "b",
         sku: "KTY-5",
         price: "379.90",
         stockQuantity: "150",
-        optionValues: { Boyut: "5 kg bidon" },
+        optionValues: { Boyut: "5 LT bidon" },
       }),
     ];
 
     it("bidon başlığı, bidon boyutları ve ağırlık katsayısını gösterir", () => {
       const html = render(bidon, "Boyut", {}, { isCustomPickle: true });
       expect(html).toContain("Bidon boyutları ve taban fiyatlar");
-      expect(html).toContain("+ 1 kg kavanoz");
-      expect(html).toContain("✓ 3 kg bidon");
-      expect(html).toContain("3 kg · malzeme katsayısı 3x");
-      expect(html).toContain("5 kg · malzeme katsayısı 5x");
+      expect(html).toContain("+ 1 LT kavanoz");
+      expect(html).toContain("✓ 3 LT bidon");
+      expect(html).toContain("3 LT · malzeme katsayısı 3x");
+      expect(html).toContain("5 LT · malzeme katsayısı 5x");
       expect(html).not.toContain("Hızlı ekle: ✓ 500 g");
     });
 
@@ -173,7 +173,7 @@ describe("ProductVariantsList", () => {
         {},
         { isCustomPickle: true },
       );
-      expect(html).toContain("Ağırlık okunamadı (1 kg sayılır)");
+      expect(html).toContain("Hacim okunamadı (1 LT sayılır)");
     });
 
     it("normal üründe bidon açıklaması çıkmaz", () => {

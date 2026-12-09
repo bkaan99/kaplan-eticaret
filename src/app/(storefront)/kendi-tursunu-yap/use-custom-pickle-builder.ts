@@ -2,12 +2,10 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  addShare,
   decreaseShare,
   equalShares,
   FULL_SHARE,
   increaseShare,
-  removeShare,
   totalShare,
   type PickleShares,
 } from "@/modules/custom-pickle/custom-pickle.shares";
@@ -244,16 +242,14 @@ export function useCustomPickleBuilder(
     setMessage(null);
     const isVegetable = byId.get(id)?.group === "VEGETABLE";
     if (selected.includes(id)) {
-      // Müşterinin elle ayarladığı oranlar korunur; açılan pay kalanlara dağılır.
       applySelection(
         selected.filter((item) => item !== id),
-        isVegetable ? removeShare(shares, id) : shares,
+        isVegetable ? undefined : shares,
       );
     } else if (!full) {
-      // Yeni sebze 2-3 adımla (3 kg'da 300-450 g) girer; mevcut oranlar korunur.
       applySelection(
         [...selected, id],
-        isVegetable ? addShare(shares, id) : shares,
+        isVegetable ? undefined : shares,
       );
     }
   }
