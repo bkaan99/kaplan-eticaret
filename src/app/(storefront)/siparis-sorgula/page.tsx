@@ -135,12 +135,12 @@ export default function OrderLookupPage() {
 
         {/* Sağ Kolon: Sorgulama Formu */}
         <div className="lg:col-span-5 lg:sticky lg:top-24">
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm sm:p-8">
+          <div className="rounded-3xl bg-primary p-6 text-white shadow-xl shadow-primary/15 sm:p-8">
             <div className="mb-6">
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-white">
                 Siparişinizi Sorgulayın
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-white/75">
                 Sipariş numaranız ve siparişte kullandığınız e-posta adresinizi
                 girin.
               </p>
