@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { BidonPreview } from "@/components/storefront/bidon-preview";
+import { shareToGrams } from "@/modules/custom-pickle/custom-pickle.shares";
 import { formatMoney } from "@/shared/money";
 import type { CustomPickleBuilderState } from "./use-custom-pickle-builder";
 
@@ -21,6 +22,9 @@ export function BuilderBar({ builder }: { builder: CustomPickleBuilderState }) {
     isFull,
     hasVegetable,
     chosen,
+    vegetables,
+    aromas,
+    shares,
     canAdd,
     addToCart,
     pending,
@@ -88,9 +92,40 @@ export function BuilderBar({ builder }: { builder: CustomPickleBuilderState }) {
               {size?.label ?? "Bidon"} ·{" "}
               {hasVegetable ? `%${filled} dolu` : "sebze seçerek başlayın"}
             </p>
-            <p className="hidden truncate text-[11px] text-white/60 sm:block">
-              Siparişler 24-48 saat içinde kargoya verilir
-            </p>
+            {vegetables.length > 0 ? (
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                {vegetables.map((item) => {
+                  const share = shares[item.id] ?? 0;
+                  const grams = shareToGrams(share, size?.weightGram);
+                  return (
+                    <span
+                      key={item.id}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/12 px-2 py-0.5 text-[11px] font-medium text-white/95 tabular-nums"
+                    >
+                      <span className="max-w-24 truncate">{item.name}</span>
+                      <span className="text-emerald-200/90">
+                        {grams.toLocaleString("tr-TR")} g
+                      </span>
+                      <span className="hidden text-white/60 sm:inline">
+                        (%{share})
+                      </span>
+                    </span>
+                  );
+                })}
+                {aromas.map((item) => (
+                  <span
+                    key={item.id}
+                    className="hidden items-center rounded-full bg-white/8 px-2 py-0.5 text-[11px] text-white/75 sm:inline-flex"
+                  >
+                    + {item.name}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="hidden truncate text-[11px] text-white/60 sm:block">
+                Siparişler 24-48 saat içinde kargoya verilir
+              </p>
+            )}
           </div>
 
           <div className="flex items-center rounded-full border border-white/30">
