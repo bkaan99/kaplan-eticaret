@@ -18,6 +18,8 @@ export interface BidonPreviewProps extends Omit<
   subtitle?: string;
   /** Doluluk 0–1 (varsayılan ~0.72) */
   fill?: number;
+  /** Etiket (beyaz kart + yazılar) gösterilsin mi; küçük önizlemelerde kapatılır. */
+  showLabel?: boolean;
 }
 
 /**
@@ -29,6 +31,7 @@ export function BidonPreview({
   title = "KAPLAN",
   subtitle = "KENDİ TURŞUN",
   fill = 0.72,
+  showLabel = true,
   className,
   width = 160,
   height = 210,
@@ -150,39 +153,43 @@ export function BidonPreview({
       />
 
       {/* Etiket */}
-      <rect
-        x="92"
-        y="168"
-        width="136"
-        height="58"
-        rx="8"
-        fill="#fffdf8"
-        stroke="#1f5a27"
-        strokeWidth="2"
-      />
-      <text
-        x="160"
-        y="192"
-        textAnchor="middle"
-        fontFamily="Georgia, 'Times New Roman', serif"
-        fontSize="15"
-        fontWeight="700"
-        letterSpacing="1.6"
-        fill="#1f5a27"
-      >
-        {title}
-      </text>
-      <text
-        x="160"
-        y="210"
-        textAnchor="middle"
-        fontFamily="system-ui, sans-serif"
-        fontSize="9"
-        letterSpacing="1.2"
-        fill="#6b6a5a"
-      >
-        {subtitle}
-      </text>
+      {showLabel ? (
+        <>
+          <rect
+            x="92"
+            y="168"
+            width="136"
+            height="58"
+            rx="8"
+            fill="#fffdf8"
+            stroke="#1f5a27"
+            strokeWidth="2"
+          />
+          <text
+            x="160"
+            y="192"
+            textAnchor="middle"
+            fontFamily="Georgia, 'Times New Roman', serif"
+            fontSize="15"
+            fontWeight="700"
+            letterSpacing="1.6"
+            fill="#1f5a27"
+          >
+            {title}
+          </text>
+          <text
+            x="160"
+            y="210"
+            textAnchor="middle"
+            fontFamily="system-ui, sans-serif"
+            fontSize="9"
+            letterSpacing="1.2"
+            fill="#6b6a5a"
+          >
+            {subtitle}
+          </text>
+        </>
+      ) : null}
 
       {/* Boyun */}
       <rect

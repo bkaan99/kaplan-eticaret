@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowRightIcon, XIcon } from "@/components/storefront/icons";
+import { ArrowRightIcon, SearchIcon, XIcon } from "@/components/storefront/icons";
 import { formatMoney } from "@/shared/money";
 import type { ProductCard } from "@/modules/catalog/catalog.types";
 import { liveSearchAction } from "./search-actions";
@@ -28,6 +28,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
   const [results, setResults] = useState<ProductCard[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [isDebouncing, setIsDebouncing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
       setResults([]);
       setTotalCount(0);
       setHasSearched(false);
+      setIsDebouncing(false);
       setIsOpen(false);
     }
   }
@@ -55,6 +57,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
     if (trimmed.length < 2) return;
 
     const timer = setTimeout(() => {
+      setIsDebouncing(false);
       startTransition(async () => {
         try {
           const data = await liveSearchAction(trimmed);
@@ -73,6 +76,8 @@ export function SearchForm({ className = "" }: SearchFormProps) {
 
     return () => clearTimeout(timer);
   }, [query]);
+
+  const isSearching = isDebouncing || isPending;
 
   // Dışarı tıklandığında açılır menüyü kapat
   useEffect(() => {
@@ -101,6 +106,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
     setResults([]);
     setTotalCount(0);
     setHasSearched(false);
+    setIsDebouncing(false);
     setIsOpen(false);
     inputRef.current?.focus();
   }
@@ -122,14 +128,30 @@ export function SearchForm({ className = "" }: SearchFormProps) {
         onSubmit={handleSubmit}
         action="/ara"
         role="search"
-        className="relative w-full"
+        className="group relative flex w-full items-center"
       >
+        {isSearching ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary"
+          />
+        ) : (
+          <SearchIcon
+            width={17}
+            height={17}
+            className="pointer-events-none absolute left-4 text-slate-400 transition-colors group-focus-within:text-primary"
+          />
+        )}
         <input
           ref={inputRef}
           name="q"
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setQuery(next);
+            setIsDebouncing(next.trim().length >= 2);
+          }}
           onFocus={() => {
             if (query.trim().length >= 2 && hasSearched) {
               setIsOpen(true);
@@ -140,7 +162,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
           aria-label="Ürün ara"
           autoComplete="off"
           spellCheck="false"
-          className="h-12 w-full rounded-full border border-slate-200 bg-[#f4f5f0] pr-28 pl-5 text-sm font-semibold text-slate-900 transition-colors outline-none placeholder:font-semibold placeholder:text-slate-500 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+          className="h-11 w-full rounded-full border border-slate-200/90 bg-slate-100/75 pr-24 pl-11 text-sm font-medium text-slate-900 transition-all outline-none placeholder:font-normal placeholder:text-slate-400 hover:border-slate-300 hover:bg-slate-100 focus:border-primary/50 focus:bg-white focus:shadow-xs focus:ring-3 focus:ring-primary/10 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
         />
 
         {/* Temizleme (X) Butonu */}
@@ -149,18 +171,18 @@ export function SearchForm({ className = "" }: SearchFormProps) {
             type="button"
             onClick={handleClear}
             aria-label="Aramayı temizle"
-            className="absolute inset-y-0 right-24 my-auto flex h-11 w-11 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+            className="absolute right-[4.5rem] flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-200/80 hover:text-slate-700"
           >
-            <XIcon width={14} height={14} />
+            <XIcon width={13} height={13} />
           </button>
         ) : null}
 
         <button
           type="submit"
-          className="absolute inset-y-0 right-0 inline-flex items-center gap-1.5 rounded-r-full bg-primary px-7 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
+          className="absolute right-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-brand-dark"
         >
-          {isPending ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+          {isSearching ? (
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           ) : (
             <span>Ara</span>
           )}
@@ -272,6 +294,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
                     type="button"
                     onClick={() => {
                       setQuery(item);
+                      setIsDebouncing(true);
                       inputRef.current?.focus();
                     }}
                     className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-primary/40 hover:text-primary"

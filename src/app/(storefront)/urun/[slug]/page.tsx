@@ -118,13 +118,11 @@ function Highlights({ shipping }: { shipping: ShippingSettings }) {
   ];
 
   return (
-    <ul className="flex flex-col gap-3 rounded-2xl bg-muted p-5">
+    <ul className="flex flex-col gap-2.5 border-t border-slate-200/80 pt-5 text-xs text-slate-600">
       {items.map(({ icon: Icon, text }) => (
-        <li key={text} className="flex items-center gap-3 text-sm">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-primary">
-            <Icon width={18} height={18} />
-          </span>
-          {text}
+        <li key={text} className="flex items-center gap-2.5">
+          <Icon width={16} height={16} className="shrink-0 text-primary" />
+          <span>{text}</span>
         </li>
       ))}
     </ul>
