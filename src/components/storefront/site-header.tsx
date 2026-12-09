@@ -9,6 +9,7 @@ import {
   getCachedShippingSettings,
 } from "@/modules/settings/cached";
 import { formatMoney } from "@/shared/money";
+import { AnnouncementBar } from "./announcement-bar";
 import { HeaderNav } from "./header-nav";
 import { BidonThumb, HeartIcon, TruckIcon } from "./icons";
 import { Logo } from "./logo";
@@ -95,18 +96,9 @@ const secondaryLinkClass =
 async function FreeShippingBanner() {
   const shipping = await getCachedShippingSettings();
   return (
-    <div className="bg-brand-dark text-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium">
-        <TruckIcon width={14} height={14} className="shrink-0 text-amber-300" />
-        <p className="text-white/90">
-          <strong className="font-bold text-white">
-            {formatMoney(shipping.freeShippingThreshold)}
-          </strong>{" "}
-          ve üzeri siparişlerde{" "}
-          <strong className="font-bold text-amber-300">kargo ücretsiz</strong>
-        </p>
-      </div>
-    </div>
+    <AnnouncementBar
+      freeShippingLabel={formatMoney(shipping.freeShippingThreshold)}
+    />
   );
 }
 
@@ -117,9 +109,7 @@ export async function SiteHeader() {
       <Suspense
         fallback={
           <div className="bg-brand-dark text-white">
-            <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-1.5 text-xs">
-              &nbsp;
-            </div>
+            <div className="mx-auto h-8 max-w-6xl px-4" />
           </div>
         }
       >
