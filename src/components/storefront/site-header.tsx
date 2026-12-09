@@ -95,11 +95,17 @@ const secondaryLinkClass =
 async function FreeShippingBanner() {
   const shipping = await getCachedShippingSettings();
   return (
-    <div className="bg-primary text-white">
-      <p className="mx-auto max-w-6xl px-4 py-2 text-center text-xs font-medium sm:text-sm">
-        {formatMoney(shipping.freeShippingThreshold)} ve üzeri siparişlerde{" "}
-        <strong className="font-extrabold">kargo ücretsiz!</strong>
-      </p>
+    <div className="bg-brand-dark text-white">
+      <div className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 py-1.5 text-center text-xs font-medium">
+        <TruckIcon width={14} height={14} className="shrink-0 text-amber-300" />
+        <p className="text-white/90">
+          <strong className="font-bold text-white">
+            {formatMoney(shipping.freeShippingThreshold)}
+          </strong>{" "}
+          ve üzeri siparişlerde{" "}
+          <strong className="font-bold text-amber-300">kargo ücretsiz</strong>
+        </p>
+      </div>
     </div>
   );
 }
@@ -110,10 +116,10 @@ export async function SiteHeader() {
       {/* Üst duyuru bandı: sayfayla birlikte kayar; D1 çağrısı Suspense içinde */}
       <Suspense
         fallback={
-          <div className="bg-primary text-white">
-            <p className="mx-auto max-w-6xl px-4 py-2 text-center text-xs font-medium sm:text-sm">
+          <div className="bg-brand-dark text-white">
+            <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-1.5 text-xs">
               &nbsp;
-            </p>
+            </div>
           </div>
         }
       >
