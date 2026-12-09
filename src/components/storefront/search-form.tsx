@@ -28,6 +28,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
   const [results, setResults] = useState<ProductCard[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [isDebouncing, setIsDebouncing] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
       setResults([]);
       setTotalCount(0);
       setHasSearched(false);
+      setIsDebouncing(false);
       setIsOpen(false);
     }
   }
@@ -55,6 +57,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
     if (trimmed.length < 2) return;
 
     const timer = setTimeout(() => {
+      setIsDebouncing(false);
       startTransition(async () => {
         try {
           const data = await liveSearchAction(trimmed);
@@ -73,6 +76,8 @@ export function SearchForm({ className = "" }: SearchFormProps) {
 
     return () => clearTimeout(timer);
   }, [query]);
+
+  const isSearching = isDebouncing || isPending;
 
   // Dışarı tıklandığında açılır menüyü kapat
   useEffect(() => {
@@ -101,6 +106,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
     setResults([]);
     setTotalCount(0);
     setHasSearched(false);
+    setIsDebouncing(false);
     setIsOpen(false);
     inputRef.current?.focus();
   }
@@ -124,17 +130,28 @@ export function SearchForm({ className = "" }: SearchFormProps) {
         role="search"
         className="group relative flex w-full items-center"
       >
-        <SearchIcon
-          width={17}
-          height={17}
-          className="pointer-events-none absolute left-4 text-slate-400 transition-colors group-focus-within:text-primary"
-        />
+        {isSearching ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-4 h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary"
+          />
+        ) : (
+          <SearchIcon
+            width={17}
+            height={17}
+            className="pointer-events-none absolute left-4 text-slate-400 transition-colors group-focus-within:text-primary"
+          />
+        )}
         <input
           ref={inputRef}
           name="q"
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setQuery(next);
+            setIsDebouncing(next.trim().length >= 2);
+          }}
           onFocus={() => {
             if (query.trim().length >= 2 && hasSearched) {
               setIsOpen(true);
@@ -164,7 +181,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
           type="submit"
           className="absolute right-1.5 inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-bold text-white transition-colors hover:bg-brand-dark"
         >
-          {isPending ? (
+          {isSearching ? (
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
           ) : (
             <span>Ara</span>
@@ -277,6 +294,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
                     type="button"
                     onClick={() => {
                       setQuery(item);
+                      setIsDebouncing(true);
                       inputRef.current?.focus();
                     }}
                     className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-primary/40 hover:text-primary"
