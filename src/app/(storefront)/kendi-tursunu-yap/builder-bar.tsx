@@ -78,8 +78,7 @@ export function BuilderBar({ builder }: { builder: CustomPickleBuilderState }) {
               width={40}
               height={52}
               liquidColor={activeBrine?.color ?? "#e6edc2"}
-              title="KAPLAN"
-              subtitle=""
+              showLabel={false}
             />
           </span>
           <div className="min-w-0 flex-1">

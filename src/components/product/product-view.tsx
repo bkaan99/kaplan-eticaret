@@ -51,11 +51,6 @@ export function ProductView({
         transition={{ duration: 0.6, delay: 0.08, ease: EASE_OUT }}
       >
         <div className="flex flex-col gap-2">
-          {product.brand?.name ? (
-            <span className="text-xs font-medium tracking-wide text-slate-500 uppercase">
-              {product.brand.name}
-            </span>
-          ) : null}
           <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-slate-900 sm:text-4xl">
             {product.name}
           </h1>

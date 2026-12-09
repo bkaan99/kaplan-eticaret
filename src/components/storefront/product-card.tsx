@@ -43,6 +43,7 @@ export function ProductCard({
                 width={168}
                 height={220}
                 liquidColor="#e6edc2"
+                showLabel={false}
                 className="drop-shadow-sm"
               />
             </span>
