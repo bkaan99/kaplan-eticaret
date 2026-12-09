@@ -39,14 +39,13 @@ export function entryRangeGrams(weightGram: number | null | undefined): {
   return { min: step * ENTRY_MIN_STEPS, max: step * ENTRY_MAX_STEPS };
 }
 
-/** Sebzeleri adımlarla eşit dağıtır; artan paylar sıradaki ilk sebzelere gider. */
+/** Sebzeleri tam yüzdeyle eşit dağıtır; artan 1'lik paylar ilk sebzelere gider (örn. 3 → 34/33/33, 4 → 25/25/25/25). */
 export function equalShares(ids: readonly string[]): PickleShares {
   if (ids.length === 0) return {};
-  const steps = FULL_SHARE / SHARE_STEP;
-  const each = Math.floor(steps / ids.length);
-  const extra = steps - each * ids.length;
+  const each = Math.floor(FULL_SHARE / ids.length);
+  const extra = FULL_SHARE - each * ids.length;
   return Object.fromEntries(
-    ids.map((id, index) => [id, (each + (index < extra ? 1 : 0)) * SHARE_STEP]),
+    ids.map((id, index) => [id, each + (index < extra ? 1 : 0)]),
   );
 }
 
@@ -54,7 +53,7 @@ export function totalShare(shares: PickleShares): number {
   return Object.values(shares).reduce((sum, share) => sum + share, 0);
 }
 
-/** Oran geçerli mi: tam olarak verilen sebzeler, en az bir adım, adımın katı, toplam %100. */
+/** Oran geçerli mi: tam olarak verilen sebzeler, en az %1 tam sayı, toplam %100. */
 export function sharesAreValid(
   shares: PickleShares,
   vegetableIds: readonly string[],
@@ -64,12 +63,7 @@ export function sharesAreValid(
     keys.length === vegetableIds.length &&
     vegetableIds.every((id) => {
       const share = shares[id];
-      return (
-        share !== undefined &&
-        Number.isInteger(share) &&
-        share >= SHARE_STEP &&
-        share % SHARE_STEP === 0
-      );
+      return share !== undefined && Number.isInteger(share) && share >= 1;
     }) &&
     totalShare(shares) === FULL_SHARE
   );
@@ -81,25 +75,29 @@ export function sharesAreValid(
  */
 export function increaseShare(shares: PickleShares, id: string): PickleShares {
   if (shares[id] === undefined) return shares;
-  if (totalShare(shares) < FULL_SHARE) {
-    return { ...shares, [id]: shares[id] + SHARE_STEP };
+  const free = FULL_SHARE - totalShare(shares);
+  if (free > 0) {
+    const delta = Math.min(SHARE_STEP, free);
+    return { ...shares, [id]: shares[id] + delta };
   }
   const donor = Object.entries(shares)
-    .filter(([key, share]) => key !== id && share > SHARE_STEP)
+    .filter(([key, share]) => key !== id && share > 1)
     .sort((a, b) => b[1] - a[1])[0];
   if (!donor) return shares;
+  const delta = Math.min(SHARE_STEP, donor[1] - 1);
   return {
     ...shares,
-    [id]: shares[id] + SHARE_STEP,
-    [donor[0]]: donor[1] - SHARE_STEP,
+    [id]: shares[id] + delta,
+    [donor[0]]: donor[1] - delta,
   };
 }
 
-/** Bir sebzeyi bir adım azaltır (en az bir adım kalır); açılan yer boş kalır. */
+/** Bir sebzeyi bir adım azaltır (en az %1 kalır); açılan yer boş kalır. */
 export function decreaseShare(shares: PickleShares, id: string): PickleShares {
   const share = shares[id];
-  if (share === undefined || share <= SHARE_STEP) return shares;
-  return { ...shares, [id]: share - SHARE_STEP };
+  if (share === undefined || share <= 1) return shares;
+  const delta = Math.min(SHARE_STEP, share - 1);
+  return { ...shares, [id]: share - delta };
 }
 
 /**

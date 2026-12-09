@@ -23,12 +23,12 @@ interface ProductVariantsSectionProps {
 }
 
 const COMMON_PICKLE_SIZES = [
-  "1 kg kavanoz",
-  "2 kg bidon",
-  "3 kg bidon",
-  "5 kg bidon",
-  "10 kg bidon",
-  "15 kg bidon",
+  "1 LT kavanoz",
+  "2 LT bidon",
+  "3 LT bidon",
+  "5 LT bidon",
+  "10 LT bidon",
+  "15 LT bidon",
 ];
 
 export function ProductVariantsSection({
@@ -106,15 +106,15 @@ export function ProductVariantsSection({
                 bir bidon boyutu seçer. Girdiğiniz <strong>Fiyat</strong>, o
                 boyuttaki boş bidonun taban tutarıdır. Müşteri sebze ve baharat
                 eklediğinde, o malzemenin kilo başı ücreti buradaki{" "}
-                <strong>bidon ağırlığı (kg)</strong> ile çarpılarak sepete
+                <strong>bidon hacmi (LT)</strong> ile çarpılarak sepete
                 eklenir.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2 pt-1 text-[11px] text-amber-800 font-semibold">
                 <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5">
-                  Örnek: 5 kg bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret
+                  Örnek: 5 LT bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret
                 </span>
                 <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5">
-                  Boyut adını &quot;5 kg bidon&quot; veya &quot;1 kg
+                  Boyut adını &quot;5 LT bidon&quot; veya &quot;1 LT
                   kavanoz&quot; şeklinde yazınız
                 </span>
               </div>
@@ -135,7 +135,7 @@ export function ProductVariantsSection({
             <p className="text-xs text-slate-500 mt-0.5">
               {isCustomPickle
                 ? "Bidon seçeneklerini virgülle ayırarak yazabilir veya aşağıdaki hızlı butonları kullanabilirsiniz."
-                : "Örn. Boyut → 3 kg, 5 kg yazın; alandan çıkınca altta her boyut için ayrı fiyat satırı açılır."}
+                : "Örn. Boyut → 3 LT, 5 LT yazın; alandan çıkınca altta her boyut için ayrı fiyat satırı açılır."}
             </p>
           </div>
           {isCustomPickle && (
@@ -202,7 +202,7 @@ export function ProductVariantsSection({
                 </Field>
                 <Field
                   label="Değerler (Virgülle Ayırın)"
-                  hint="Örn: 3 kg bidon, 5 kg bidon"
+                  hint="Örn: 3 LT bidon, 5 LT bidon"
                 >
                   <Input
                     value={option.values}
@@ -214,7 +214,7 @@ export function ProductVariantsSection({
                         ),
                       )
                     }
-                    placeholder="3 kg bidon, 5 kg bidon, 10 kg bidon"
+                    placeholder="3 LT bidon, 5 LT bidon, 10 LT bidon"
                     onBlur={generateVariants}
                   />
                 </Field>
@@ -262,7 +262,7 @@ export function ProductVariantsSection({
               Listeyi Yenile
             </Button>
             <span className="text-xs text-slate-500">
-              3 kg, 5 kg yazıp alandan çıkınca aşağıdaki tabloda her biri için{" "}
+              3 LT, 5 LT yazıp alandan çıkınca aşağıdaki tabloda her biri için{" "}
               <strong className="font-semibold text-slate-700">
                 ayrı fiyat
               </strong>{" "}
@@ -279,12 +279,12 @@ export function ProductVariantsSection({
             <CardTitle className="text-base font-bold text-slate-900">
               {isCustomPickle
                 ? "Tanımlı Bidon Boyutları ve Fiyat Tablosu"
-                : "Varyant Fiyatları (3 kg / 5 kg ayrı)"}
+                : "Varyant Fiyatları (3 LT / 5 LT ayrı)"}
             </CardTitle>
             <p className="text-xs text-slate-500 mt-0.5">
               {isCustomPickle
                 ? "Her boyutun taban satış fiyatını, stok miktarını ve yayında durumunu buradan düzenleyin."
-                : "Her satır bir varyanttır. 3 kg ve 5 kg için fiyatları buradan ayrı ayrı girin, sonra ürünü kaydedin."}
+                : "Her satır bir varyanttır. 3 LT ve 5 LT için fiyatları buradan ayrı ayrı girin, sonra ürünü kaydedin."}
             </p>
           </div>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
@@ -323,8 +323,8 @@ export function ProductVariantsSection({
                           {isCustomPickle ? (
                             <p className="mt-0.5 text-[11px] text-slate-500">
                               {weightG
-                                ? `${weightKg} kg (${weightG} gr)`
-                                : "1 kg (Varsayılan)"}
+                                ? `${weightKg} LT (${weightG} ml)`
+                                : "1 LT (Varsayılan)"}
                             </p>
                           ) : null}
                         </div>
@@ -482,8 +482,8 @@ export function ProductVariantsSection({
                                 <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
                                   <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-600">
                                     {weightG
-                                      ? `${weightKg} kg (${weightG} gr)`
-                                      : "1 kg (Varsayılan)"}
+                                      ? `${weightKg} LT (${weightG} ml)`
+                                      : "1 LT (Varsayılan)"}
                                   </span>
                                   <span>· Malzeme katsayısı: {weightKg}x</span>
                                 </div>
@@ -688,8 +688,8 @@ export function ProductVariantsSection({
                 Ek Ücreti + Salamura / Acılık Ek Ücreti
               </p>
               <p className="text-[11px] text-slate-500">
-                Müşteri 5 kg bidon seçtiğinde malzeme kg fiyatı 5 ile çarpılır;
-                10 kg seçtiğinde 10 ile çarpılır.
+                Müşteri 5 LT bidon seçtiğinde malzeme kg fiyatı 5 ile çarpılır;
+                10 LT seçtiğinde 10 ile çarpılır.
               </p>
             </div>
           </div>

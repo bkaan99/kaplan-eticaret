@@ -14,12 +14,18 @@ import {
 
 describe("bidon oranları", () => {
   it("eşit dağıtır, artanı ilk sebzelere verir ve toplam 100 olur", () => {
-    expect(equalShares(["a", "b", "c"])).toEqual({ a: 35, b: 35, c: 30 });
+    expect(equalShares(["a", "b", "c"])).toEqual({ a: 34, b: 33, c: 33 });
+    expect(equalShares(["a", "b", "c", "d"])).toEqual({
+      a: 25,
+      b: 25,
+      c: 25,
+      d: 25,
+    });
     expect(totalShare(equalShares(["a", "b", "c", "d", "e", "f", "g"]))).toBe(
       100,
     );
     expect(equalShares(["a", "b", "c", "d", "e", "f", "g", "h"])).toMatchObject(
-      { a: 15, h: 10 },
+      { a: 13, h: 12 },
     );
     expect(equalShares([])).toEqual({});
   });
@@ -31,19 +37,19 @@ describe("bidon oranları", () => {
       c: 20,
     });
     expect(increaseShare({ a: 50, b: 20 }, "b")).toEqual({ a: 50, b: 25 });
-    expect(increaseShare({ a: 95, b: 5 }, "a")).toEqual({ a: 95, b: 5 });
+    expect(increaseShare({ a: 99, b: 1 }, "a")).toEqual({ a: 99, b: 1 });
   });
 
-  it("en az bir adımın altına inmez", () => {
+  it("en az %1'in altına inmez", () => {
     expect(decreaseShare({ a: 20, b: 80 }, "a")).toEqual({ a: 15, b: 80 });
-    expect(decreaseShare({ a: 5, b: 95 }, "a")).toEqual({ a: 5, b: 95 });
+    expect(decreaseShare({ a: 1, b: 99 }, "a")).toEqual({ a: 1, b: 99 });
   });
 
   it("geçersiz oranları reddeder", () => {
     expect(sharesAreValid({ a: 50, b: 50 }, ["a", "b"])).toBe(true);
-    expect(sharesAreValid({ a: 55, b: 45 }, ["a", "b"])).toBe(true);
+    expect(sharesAreValid({ a: 34, b: 33, c: 33 }, ["a", "b", "c"])).toBe(true);
     expect(sharesAreValid({ a: 50, b: 40 }, ["a", "b"])).toBe(false);
-    expect(sharesAreValid({ a: 52, b: 48 }, ["a", "b"])).toBe(false);
+    expect(sharesAreValid({ a: 50.5, b: 49.5 }, ["a", "b"])).toBe(false);
     expect(sharesAreValid({ a: 100, b: 0 }, ["a", "b"])).toBe(false);
     expect(sharesAreValid({ a: 100 }, ["a", "b"])).toBe(false);
     expect(sharesAreValid({ a: 100, x: 0 }, ["a"])).toBe(false);

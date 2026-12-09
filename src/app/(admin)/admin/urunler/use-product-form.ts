@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import type {
   EditableProduct,
   FormReferences,
 } from "@/modules/admin/catalog/product-admin.repository";
 import { generateCombinations } from "@/modules/admin/catalog/product.schema";
+import { slugify } from "@/shared/slug";
 import { saveProductAction } from "./actions";
 import {
   invalidMessage,
@@ -106,6 +107,7 @@ export function useProductForm({
 
   const [name, setName] = useState(initial.name);
   const [slug, setSlug] = useState(mode === "edit" ? initial.slug : "");
+  const slugManualRef = useRef(false);
   const [description, setDescription] = useState(initial.description ?? "");
   const [status, setStatus] = useState(initial.status);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
@@ -420,9 +422,17 @@ export function useProductForm({
     fieldErrors,
     saved,
     name,
-    setName: clearing(setName, "name"),
+    setName: (nextName: string) => {
+      clearing(setName, "name")(nextName);
+      if (!slugManualRef.current) {
+        clearing(setSlug, "slug")(slugify(nextName));
+      }
+    },
     slug,
-    setSlug: clearing(setSlug, "slug"),
+    setSlug: (nextSlug: string) => {
+      slugManualRef.current = nextSlug.trim().length > 0;
+      clearing(setSlug, "slug")(nextSlug);
+    },
     description,
     setDescription: clearing(setDescription, "description"),
     status,

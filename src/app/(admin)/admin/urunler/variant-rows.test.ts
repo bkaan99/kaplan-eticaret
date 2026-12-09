@@ -35,27 +35,27 @@ const single = (): VariantState => ({
 });
 
 const sized = (): VariantState => ({
-  options: [{ name: "Boyut", values: "3 kg, 5 kg" }],
+  options: [{ name: "Boyut", values: "3 LT, 5 LT" }],
   variants: [
     {
       id: "a",
-      sku: "TURSU-3KG",
+      sku: "TURSU-3LT",
       barcode: "",
       price: "249.90",
       compareAtPrice: "299.90",
       stockQuantity: "10",
       isActive: true,
-      optionValues: { Boyut: "3 kg" },
+      optionValues: { Boyut: "3 LT" },
     },
     {
       id: "b",
-      sku: "TURSU-5KG",
+      sku: "TURSU-5LT",
       barcode: "",
       price: "379.90",
       compareAtPrice: "",
       stockQuantity: "4",
       isActive: true,
-      optionValues: { Boyut: "5 kg" },
+      optionValues: { Boyut: "5 LT" },
     },
   ],
 });
@@ -68,7 +68,7 @@ describe("SKU üretimi", () => {
       "EV-USULU-SALATALIK-TURSU",
     );
     expect(baseSkuFrom("", "Denetim Test Ürünü")).toBe("DENETIM-TEST-URUNU");
-    expect(skuForValue("TURSU", "3 kg")).toBe("TURSU-3KG");
+    expect(skuForValue("TURSU", "3 LT")).toBe("TURSU-3LT");
     expect(skuForValue("TURSU", "")).toBe("TURSU");
     expect(skuForValue("TURSU", "Büyük Boy")).toBe("TURSU-BUYUKBOY");
   });
@@ -87,41 +87,41 @@ describe("tek fiyattan boyutlara geçiş", () => {
 });
 
 describe("satır ekleme ve değer yazma", () => {
-  it("yeni satır boş fiyatla gelir (3 kg fiyatı sessizce kopyalanmaz)", () => {
-    const next = addRow(sized(), BASE, "10 kg");
+  it("yeni satır boş fiyatla gelir (3 LT fiyatı sessizce kopyalanmaz)", () => {
+    const next = addRow(sized(), BASE, "10 LT");
     const row = next.variants[2]!;
     expect(row).toMatchObject({
       price: "",
       stockQuantity: "0",
-      sku: "TURSU-10KG",
+      sku: "TURSU-10LT",
     });
-    expect(next.options[0]!.values).toBe("3 kg, 5 kg, 10 kg");
+    expect(next.options[0]!.values).toBe("3 LT, 5 LT, 10 LT");
   });
 
   it("aynı değer ikinci kez eklenmez (büyük/küçük harf duyarsız)", () => {
     const state = sized();
-    expect(addRow(state, BASE, "3 KG")).toBe(state);
+    expect(addRow(state, BASE, "3 LT")).toBe(state);
   });
 
   it("yeni satırda değer yazınca SKU güncellenir; kayıtlı satırın SKU'su değişmez", () => {
     let state = addRow(sized(), BASE);
-    state = setRowValue(state, BASE, 2, "10 kg");
-    expect(state.variants[2]!.sku).toBe("TURSU-10KG");
-    state = setRowValue(state, BASE, 0, "3 kg bidon");
-    expect(state.variants[0]!.sku).toBe("TURSU-3KG");
-    expect(state.variants[0]!.optionValues).toEqual({ Boyut: "3 kg bidon" });
-    expect(state.options[0]!.values).toBe("3 kg bidon, 5 kg, 10 kg");
+    state = setRowValue(state, BASE, 2, "10 LT");
+    expect(state.variants[2]!.sku).toBe("TURSU-10LT");
+    state = setRowValue(state, BASE, 0, "3 LT bidon");
+    expect(state.variants[0]!.sku).toBe("TURSU-3LT");
+    expect(state.variants[0]!.optionValues).toEqual({ Boyut: "3 LT bidon" });
+    expect(state.options[0]!.values).toBe("3 LT bidon, 5 LT, 10 LT");
   });
 
   it("elle değiştirilmiş SKU korunur", () => {
-    let state = addRow(sized(), BASE, "10 kg");
+    let state = addRow(sized(), BASE, "10 LT");
     state = {
       ...state,
       variants: state.variants.map((row, i) =>
         i === 2 ? { ...row, sku: "OZEL-KOD" } : row,
       ),
     };
-    state = setRowValue(state, BASE, 2, "15 kg");
+    state = setRowValue(state, BASE, 2, "15 LT");
     expect(state.variants[2]!.sku).toBe("OZEL-KOD");
   });
 });
@@ -129,10 +129,10 @@ describe("satır ekleme ve değer yazma", () => {
 describe("eksen adı", () => {
   it("adı değişince tüm satırlar yeni adla yeniden anahtarlanır", () => {
     const next = renameAxis(sized(), "Ağırlık");
-    expect(next.options).toEqual([{ name: "Ağırlık", values: "3 kg, 5 kg" }]);
+    expect(next.options).toEqual([{ name: "Ağırlık", values: "3 LT, 5 LT" }]);
     expect(next.variants.map((v) => v.optionValues)).toEqual([
-      { Ağırlık: "3 kg" },
-      { Ağırlık: "5 kg" },
+      { Ağırlık: "3 LT" },
+      { Ağırlık: "5 LT" },
     ]);
   });
 });
@@ -142,14 +142,14 @@ describe("satır kaldırma", () => {
     const next = removeRow(sized(), 1);
     expect(next.variants).toHaveLength(1);
     expect(next.variants[0]).toMatchObject({ id: "a" });
-    expect(next.options[0]!.values).toBe("3 kg");
+    expect(next.options[0]!.values).toBe("3 LT");
   });
 
   it("kaydedilmemiş satır da çıkarılır", () => {
-    const withNew = addRow(sized(), BASE, "10 kg");
+    const withNew = addRow(sized(), BASE, "10 LT");
     const next = removeRow(withNew, 2);
     expect(next.variants).toHaveLength(2);
-    expect(next.options[0]!.values).toBe("3 kg, 5 kg");
+    expect(next.options[0]!.values).toBe("3 LT, 5 LT");
   });
 
   it("olmayan satırda durumu değiştirmez", () => {
@@ -162,7 +162,7 @@ describe("tek fiyata dönüş", () => {
   it("yalnızca tek satır varken eksen kaldırılır", () => {
     expect(canDisableAxis(sized())).toBe(false);
     const one: VariantState = {
-      options: [{ name: "Boyut", values: "3 kg" }],
+      options: [{ name: "Boyut", values: "3 LT" }],
       variants: [sized().variants[0]!],
     };
     expect(canDisableAxis(one)).toBe(true);
@@ -180,10 +180,10 @@ describe("kaydetmeden önce doğrulama", () => {
   it("boş ad, boş fiyat ve tekrar eden adı satır bazında bildirir", () => {
     let state = addRow(sized(), BASE);
     state = addRow(state, BASE);
-    state = setRowValue(state, BASE, 3, "5 kg");
+    state = setRowValue(state, BASE, 3, "5 LT");
     const issues = validateRows(state);
     expect(issues[2]).toMatchObject({
-      value: "Ad yazın (örn. 3 kg)",
+      value: "Ad yazın (örn. 3 LT)",
       price: "Fiyat girin",
     });
     expect(issues[3]).toMatchObject({ value: "Bu ad zaten var" });
@@ -217,12 +217,12 @@ describe("kaydetmeden önce doğrulama", () => {
 describe("seçenek listesi satırlardan türetilir", () => {
   it("tekrarsız ve boşsuz yazar", () => {
     const rows = [
-      { ...sized().variants[0]!, optionValues: { Boyut: "3 kg" } },
-      { ...sized().variants[1]!, optionValues: { Boyut: "3 KG" } },
+      { ...sized().variants[0]!, optionValues: { Boyut: "3 LT" } },
+      { ...sized().variants[1]!, optionValues: { Boyut: "3 LT" } },
       { ...sized().variants[1]!, optionValues: { Boyut: "" } },
     ];
     expect(optionsFromRows("Boyut", rows)).toEqual([
-      { name: "Boyut", values: "3 kg" },
+      { name: "Boyut", values: "3 LT" },
     ]);
   });
 });

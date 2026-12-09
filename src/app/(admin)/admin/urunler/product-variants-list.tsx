@@ -17,12 +17,12 @@ import {
 
 /** "Kendi Turşunu Yap" ürününün bidon boyutları (hızlı ekle). */
 const PICKLE_SIZES = [
-  "1 kg kavanoz",
-  "2 kg bidon",
-  "3 kg bidon",
-  "5 kg bidon",
-  "10 kg bidon",
-  "15 kg bidon",
+  "1 LT kavanoz",
+  "2 LT bidon",
+  "3 LT bidon",
+  "5 LT bidon",
+  "10 LT bidon",
+  "15 LT bidon",
 ];
 
 interface ProductVariantsListProps {
@@ -44,9 +44,9 @@ interface ProductVariantsListProps {
 /** Bidon adından okunan ağırlık ve malzeme ücreti katsayısı. */
 function weightHint(label: string): string {
   const grams = bidonWeightGram(null, label);
-  if (!grams) return "Ağırlık okunamadı (1 kg sayılır)";
-  const kg = (grams / 1000).toLocaleString("tr-TR");
-  return `${kg} kg · malzeme katsayısı ${kg}x`;
+  if (!grams) return "Hacim okunamadı (1 LT sayılır)";
+  const lt = (grams / 1000).toLocaleString("tr-TR");
+  return `${lt} LT · malzeme katsayısı ${lt}x`;
 }
 
 function Labeled({
@@ -190,7 +190,7 @@ export function ProductVariantsList({
         <CardHeader>
           <CardTitle className="text-base font-bold">Fiyat ve stok</CardTitle>
           <p className="text-xs text-slate-500">
-            Ürünün tek bir fiyatı var. 3 kg, 5 kg gibi boyutları ayrı ayrı
+            Ürünün tek bir fiyatı var. 3 LT, 5 LT gibi boyutları ayrı ayrı
             fiyatlamak için aşağıdaki düğmeyi kullanın.
           </p>
         </CardHeader>
@@ -213,7 +213,7 @@ export function ProductVariantsList({
               Birden fazla boyut mu var?
             </p>
             <p className="text-xs text-slate-500">
-              Örneğin 3 kg ve 5 kg. Her biri için ayrı fiyat, eski fiyat ve stok
+              Örneğin 3 LT ve 5 LT. Her biri için ayrı fiyat, eski fiyat ve stok
               girebilirsiniz.
             </p>
             <Button
@@ -253,8 +253,8 @@ export function ProductVariantsList({
           </p>
           {isCustomPickle ? (
             <p className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
-              Örnek: 5 kg bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret. Boyut adını
-              &quot;5 kg bidon&quot; veya &quot;1 kg kavanoz&quot; yazın.
+              Örnek: 5 LT bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret. Boyut adını
+              &quot;5 LT bidon&quot; veya &quot;1 LT kavanoz&quot; yazın.
             </p>
           ) : null}
         </div>
@@ -372,7 +372,7 @@ export function ProductVariantsList({
                 >
                   <Input
                     value={value}
-                    placeholder="3 kg"
+                    placeholder="3 LT"
                     className={`h-10 text-sm font-bold ${
                       valueError
                         ? "border-red-400 focus-visible:ring-red-200"

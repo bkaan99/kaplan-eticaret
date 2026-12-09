@@ -33,7 +33,7 @@ export interface VariantState {
 export const DEFAULT_AXIS_NAME = "Boyut";
 
 /** Sık kullanılan boyutlar (hızlı ekleme düğmeleri). */
-export const QUICK_SIZES = ["500 g", "1 kg", "2 kg", "3 kg", "5 kg", "10 kg"];
+export const QUICK_SIZES = ["500 g", "1 LT", "2 LT", "3 LT", "5 LT", "10 LT"];
 
 const clean = (value: string) => value.trim();
 const sameValue = (a: string, b: string) =>
@@ -267,7 +267,7 @@ export function validateRows(state: VariantState): Record<number, RowIssues> {
   state.variants.forEach((row, index) => {
     if (axis) {
       const value = clean(row.optionValues[axis] ?? "");
-      if (!value) add(index, { value: "Ad yazın (örn. 3 kg)" });
+      if (!value) add(index, { value: "Ad yazın (örn. 3 LT)" });
       else if (
         state.variants.some(
           (other, j) =>
