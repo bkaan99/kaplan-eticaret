@@ -33,7 +33,7 @@ export interface VariantState {
 export const DEFAULT_AXIS_NAME = "Boyut";
 
 /** Sık kullanılan boyutlar (hızlı ekleme düğmeleri). */
-export const QUICK_SIZES = ["500 g", "1 LT", "2 LT", "3 LT", "5 LT", "10 LT"];
+export const QUICK_SIZES = ["0.5 LT", "1 LT", "2 LT", "3 LT", "5 LT", "10 LT"];
 
 const clean = (value: string) => value.trim();
 const sameValue = (a: string, b: string) =>

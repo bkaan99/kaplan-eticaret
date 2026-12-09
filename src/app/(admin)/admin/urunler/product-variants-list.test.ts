@@ -163,7 +163,7 @@ describe("ProductVariantsList", () => {
       expect(html).toContain("✓ 3 LT bidon");
       expect(html).toContain("3 LT · malzeme katsayısı 3x");
       expect(html).toContain("5 LT · malzeme katsayısı 5x");
-      expect(html).not.toContain("Hızlı ekle: ✓ 500 g");
+      expect(html).not.toContain("Hızlı ekle: ✓ 0.5 LT");
     });
 
     it("ağırlığı okunamayan adı uyarır", () => {
