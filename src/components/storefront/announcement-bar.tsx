@@ -11,7 +11,7 @@ type AnnouncementItem = {
   showTruck?: boolean;
 };
 
-const HOLD_MS = 4000;
+const HOLD_MS = 4200;
 
 export function AnnouncementBar({
   freeShippingLabel,
@@ -42,20 +42,24 @@ export function AnnouncementBar({
     },
   ];
 
-  const [index, setIndex] = useState(0);
-  const [prevIndex, setPrevIndex] = useState<number | null>(null);
+  const [slide, setSlide] = useState<{
+    index: number;
+    prevIndex: number | null;
+  }>({ index: 0, prevIndex: null });
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (paused) return;
     const timer = setInterval(() => {
-      setIndex((current) => {
-        setPrevIndex(current);
-        return (current + 1) % items.length;
-      });
+      setSlide((current) => ({
+        index: (current.index + 1) % items.length,
+        prevIndex: current.index,
+      }));
     }, HOLD_MS);
     return () => clearInterval(timer);
   }, [paused, items.length]);
+
+  const { index, prevIndex } = slide;
 
   return (
     <div
@@ -69,9 +73,9 @@ export function AnnouncementBar({
           const isLeaving = i === prevIndex && i !== index;
 
           const stateClass = isCurrent
-            ? "translate-x-0 opacity-100 transition-all duration-500 ease-in-out"
+            ? "translate-x-0 opacity-100 transition-all duration-700 ease-in-out"
             : isLeaving
-              ? "translate-x-full opacity-0 transition-all duration-500 ease-in-out"
+              ? "translate-x-full opacity-0 transition-all duration-700 ease-in-out"
               : "-translate-x-full opacity-0 transition-none";
 
           return (
