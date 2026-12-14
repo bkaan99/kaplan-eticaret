@@ -1,10 +1,10 @@
 # Düzenleme notları
 
-Tarih: 14 Aralık 2026
+Tarih: 14 Aralık 2026 · Güncelleme: 15 Aralık 2026
 
 ## Kendi Turşunu Yap — bidon ölçüsüne göre seçilebilir malzeme sayısı
 
-Durum: yapıldı — 1 kg → 4, 2 kg → 6, 3 kg ve üstü → 8 çeşit; vitrinde ve sepete eklemede aynı kural
+Durum: yapıldı, yayında (PR #20) — 1 kg → 4, 2 kg → 6, 3 kg ve üstü → 8 çeşit; vitrinde ve sepete eklemede aynı kural
 
 Kendi Turşunu Yap sayfasında bidon ölçüsüne göre seçilebilecek malzeme çeşidi şöyle olmalı:
 
@@ -26,7 +26,7 @@ Beklenen davranış:
 
 ## Arama — debounce süresi 1 saniye olsun
 
-Durum: yapıldı — 1000 ms bekleme + istek süresi ~2 sn hissettiriyordu; bekleme 450 ms'ye indirildi, sonuçlar ~1 sn içinde geliyor
+Durum: yapıldı, yayında (PR #20) — 1000 ms bekleme + istek süresi ~2 sn hissettiriyordu; bekleme 450 ms'ye indirildi, sonuçlar ~1 sn içinde geliyor
 
 Arama motorundaki debounce süresi uzun geliyor. Kullanıcı bunu yaklaşık 2 saniye olarak görüyor. Bekleme süresi 1 saniye olmalı.
 
@@ -39,7 +39,7 @@ Mevcut kod notu: aynı dosyada gecikme şu an `1000` ms olarak yazıyor. Yine de
 
 ## Kendi Turşunu Yap — bidon fiyatının iki katına çıkması
 
-Durum: yapıldı ve yayında (6032995)
+Durum: yapıldı, yayında (6032995)
 
 Bidon fiyatı belliyken malzeme eklenince tutar iki katına çıkıyordu. Örnek: 1 kg kavanoz 400 TL, malzeme eklenince toplam 800 TL oluyordu.
 
@@ -57,7 +57,7 @@ Yerel düzeltme malzeme farkını bidon fiyatına göre hesaplıyor. Canlı site
 
 ## Ana sayfa bannerı — admin panelindeki İçerik bölümünden ayarlansın
 
-Durum: yapıldı — Admin → İçerik → Ana Sayfa Bannerları → "Ana banner slaytları"; mevcut 3 slayt panele taşındı (migration 0012)
+Durum: yapıldı, yayında (PR #20) — Admin → İçerik → Ana Sayfa Bannerları → "Ana banner slaytları"; mevcut 3 slayt panele taşındı (migration 0012)
 
 Ana sayfanın üstündeki banner admin panelinden ayarlanabilmeli. Yönetim yeri admin panelindeki İçerik bölümü olmalı.
 
@@ -73,7 +73,7 @@ Beklenen davranış:
 
 ## Kendi Turşunu Yap — pancar rengi kilitlenmeli
 
-Durum: yapıldı — pancar (suyu boyayan malzeme) bidondayken su rengi kilitli; sepete eklemede de sunucu kontrol ediyor
+Durum: yapıldı, yayında (PR #20) — pancar (suyu boyayan malzeme) bidondayken su rengi kilitli; sepete eklemede de sunucu kontrol ediyor
 
 Pancar seçilince bidonun suyu kırmızı olur. Bu renk kilitlenmeli.
 
@@ -88,7 +88,7 @@ Beklenen davranış:
 
 ## Arama — exact search yerine ürün başlığından aransın
 
-Durum: yapıldı — yalnızca ürün başlığında, kelime sırası ve Türkçe harf farkı gözetmeden arıyor
+Durum: yapıldı, yayında (PR #20) — yalnızca ürün başlığında, kelime sırası ve Türkçe harf farkı gözetmeden arıyor
 
 Arama özelliği exact search ile çalışmamalı. Arama ürün başlığından yapılmalı.
 
@@ -103,7 +103,7 @@ Beklenen davranış:
 
 ## Alt bilgi — “Kırılmaz Ambalaj” yazısından hava yastığı ifadesi silinsin
 
-Durum: yapıldı
+Durum: yapıldı, yayında (PR #20)
 
 Alt bilgideki “Kırılmaz Ambalaj” yazısında hava yastığı alanı silinmeli.
 
@@ -117,7 +117,7 @@ Beklenen davranış:
 
 ## Ürün listeleri — filtreleme admin panelinden kontrol edilsin
 
-Durum: yapıldı — Admin → Nitelikler → Vitrin filtreleri (marka, fiyat); nitelikler kendi "Vitrin filtresi" ayarıyla
+Durum: yapıldı, yayında (PR #20) — Admin → Nitelikler → Vitrin filtreleri (marka, fiyat); nitelikler kendi "Vitrin filtresi" ayarıyla
 
 Ürün listelerindeki filtreleme özelliği kontrollü olmalı. Hangi filtrelerin görüneceği admin panelinden ayarlanabilmeli.
 
@@ -130,3 +130,23 @@ Beklenen davranış:
 - Panelden açılan filtre kategori ve arama listelerinde kullanılabilmeli.
 - Nitelik filtrelerinin yanında marka ve fiyat filtreleri de panelden kontrol edilebilmeli.
 - Ayar hem masaüstü filtre panelinde hem mobil filtre çekmecesinde geçerli olmalı.
+
+## Ürün sıralama — sürükle-bırak
+
+Durum: yapıldı, yayında (PR #21)
+
+Admin → Ürünler → Ürün sıralama ekranında ürünler sürüklenerek sıralanabilmeli.
+
+Yapılan:
+
+- Her satırın solundaki tutamaçtan (⠿) sürükleyerek sıra değişiyor; fare ve dokunmatik çalışıyor.
+- Sürükleme yalnızca tutamaçtan başlıyor; mobilde sayfa kaydırma ve ok butonları (en üste / yukarı / aşağı / en alta) bozulmuyor.
+- Kayıt eskisi gibi "Sıralamayı kaydet" ile; vitrindeki "Önerilen" sırası bu düzen.
+
+## Açık kalanlar
+
+- Kart ile ödeme canlıda kapalı: Cloudflare'de `PAYTR_MERCHANT_ID`, `PAYTR_MERCHANT_KEY`, `PAYTR_MERCHANT_SALT` gizli anahtarları tanımlanmalı. Sonra Admin → Ödeme Ayarları'ndan mod seçilir.
+- Yasal sayfa şablonlarında (`src/modules/content/legal-templates.ts`) hâlâ "hava yastıklı ambalaj" ve "3, 5 veya 10 kg bidon" ifadeleri geçiyor; güncel bidon boyutlarıyla (1 / 2 / 3 kg) uyumlu hale getirilmeli mi karar verilmeli.
+- Telefonda dokunarak sürükle-bırak sıralama gerçek cihazda denenmedi.
+- Cloudflare Workers Builds PR dallarında başarısız görünüyor (main derlemeleri başarılı); PR önizleme derleme ayarı kontrol edilmeli.
+
