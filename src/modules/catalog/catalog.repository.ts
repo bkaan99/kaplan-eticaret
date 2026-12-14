@@ -8,6 +8,7 @@ import {
   exists,
   inArray,
   isNull,
+  notExists,
   notInArray,
   or,
   isNotNull,
@@ -19,7 +20,7 @@ import {
   attributeValue,
   brand,
   category,
-  containsText,
+  matchesWords,
   product,
   productAttributeValue,
   productImage,
@@ -180,58 +181,45 @@ function buildWhere(db: Db, filter: Partial<ProductFilter>): SQL {
   }
 
   if (filter.search) {
-    const term = filter.search;
-    conditions.push(
-      or(
-        containsText(product.name, term),
-        containsText(product.description, term),
-        exists(
-          db
-            .select({ one: brand.id })
-            .from(brand)
-            .where(
-              and(
-                eq(brand.id, product.brandId),
-                containsText(brand.name, term),
-              ),
-            ),
-        ),
-        exists(
-          db
-            .select({ one: productVariant.id })
-            .from(productVariant)
-            .where(
-              and(
-                eq(productVariant.productId, product.id),
-                containsText(productVariant.sku, term),
-              ),
-            ),
-        ),
-      ),
-    );
+    // Vitrin araması yalnızca ürün başlığına bakar; kelimeler başlıkta geçmeli.
+    const match = matchesWords(product.name, filter.search);
+    if (match) conditions.push(match);
   }
 
   for (const [attributeSlug, valueSlugs] of Object.entries(
     filter.attributeFilters ?? {},
   )) {
+    // Panelde vitrin filtresi kapatılmış nitelik adresten gelse de uygulanmaz.
+    const filterable = db
+      .select({ one: attribute.id })
+      .from(attribute)
+      .where(
+        and(
+          eq(attribute.slug, attributeSlug),
+          eq(attribute.isFilterable, true),
+        ),
+      );
     conditions.push(
-      exists(
-        db
-          .select({ one: productAttributeValue.productId })
-          .from(productAttributeValue)
-          .innerJoin(
-            attributeValue,
-            eq(attributeValue.id, productAttributeValue.attributeValueId),
-          )
-          .innerJoin(attribute, eq(attribute.id, attributeValue.attributeId))
-          .where(
-            and(
-              eq(productAttributeValue.productId, product.id),
-              inArray(attributeValue.slug, valueSlugs),
-              eq(attribute.slug, attributeSlug),
+      or(
+        notExists(filterable),
+        exists(
+          db
+            .select({ one: productAttributeValue.productId })
+            .from(productAttributeValue)
+            .innerJoin(
+              attributeValue,
+              eq(attributeValue.id, productAttributeValue.attributeValueId),
+            )
+            .innerJoin(attribute, eq(attribute.id, attributeValue.attributeId))
+            .where(
+              and(
+                eq(productAttributeValue.productId, product.id),
+                inArray(attributeValue.slug, valueSlugs),
+                eq(attribute.slug, attributeSlug),
+              ),
             ),
-          ),
-      ),
+        ),
+      )!,
     );
   }
 

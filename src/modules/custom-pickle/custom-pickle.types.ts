@@ -35,13 +35,13 @@ export const MAX_TITLE_LENGTH = 30;
 
 /**
  * Bidon kilosuna göre çeşit üst sınırı:
- * 3 kg → 4, 5 kg → 6, 10 kg → 8.
+ * 1 kg → 4, 2 kg → 6, 3 kg ve üstü → 8.
  * Ağırlık yoksa en düşük limite düşer.
  */
 export function maxIngredientsForSize(weightGram: number | null): number {
   const kg = weightGram && weightGram > 0 ? weightGram / 1000 : 0;
-  if (kg <= 3) return 4;
-  if (kg <= 5) return 6;
+  if (kg <= 1) return 4;
+  if (kg <= 2) return 6;
   return MAX_INGREDIENTS;
 }
 

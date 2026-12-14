@@ -134,10 +134,11 @@ describe("bidonWeightGram", () => {
 });
 
 describe("maxIngredientsForSize", () => {
-  it("3/5/10 kg bidonlara göre 4/6/8 çeşit limiti döner", () => {
-    expect(maxIngredientsForSize(3000)).toBe(4);
-    expect(maxIngredientsForSize(5000)).toBe(6);
-    expect(maxIngredientsForSize(10000)).toBe(8);
+  it("1/2/3 kg bidonlara göre 4/6/8 çeşit limiti döner", () => {
+    expect(maxIngredientsForSize(1000)).toBe(4);
+    expect(maxIngredientsForSize(2000)).toBe(6);
+    expect(maxIngredientsForSize(3000)).toBe(8);
+    expect(maxIngredientsForSize(5000)).toBe(8);
     expect(maxIngredientsForSize(null)).toBe(4);
   });
 });
@@ -290,34 +291,28 @@ describe("CustomPickleService.prepare", () => {
   });
 
   it("bidon boyutuna göre çeşit üst sınırını uygular", async () => {
-    const threeKg: BuilderProductRecord = {
-      ...PRODUCT,
-      variants: [
-        {
-          ...PRODUCT.variants[0]!,
-          id: "v3",
-          label: "3 kg bidon",
-          weightGram: 3000,
-        },
-      ],
-    };
-    const pickle = service(new FakeRepository(ingredients, threeKg));
-    await expect(
-      pickle.prepare({
-        ...VALID_INPUT,
-        variantId: "v3",
-        ingredientIds: Array.from({ length: 5 }, (_, i) => `m${i}`),
-      }),
-    ).rejects.toThrow(/en fazla 4 malzeme/i);
-
-    // 5 kg (etiketten) → en fazla 6
-    const fiveKgPickle = service(new FakeRepository(ingredients));
-    await expect(
-      fiveKgPickle.prepare({
-        ...VALID_INPUT,
-        ingredientIds: Array.from({ length: 7 }, (_, i) => `m${i}`),
-      }),
-    ).rejects.toThrow(/en fazla 6 malzeme/i);
+    const withSize = (label: string, weightGram: number) =>
+      service(
+        new FakeRepository(ingredients, {
+          ...PRODUCT,
+          variants: [{ ...PRODUCT.variants[0]!, id: "vx", label, weightGram }],
+        }),
+      );
+    const tooMany = (count: number) => ({
+      ...VALID_INPUT,
+      variantId: "vx",
+      ingredientIds: Array.from({ length: count }, (_, i) => `m${i}`),
+    });
+    await expect(withSize("1 kg", 1000).prepare(tooMany(5))).rejects.toThrow(
+      /en fazla 4 malzeme/i,
+    );
+    await expect(withSize("2 kg", 2000).prepare(tooMany(7))).rejects.toThrow(
+      /en fazla 6 malzeme/i,
+    );
+    // 3 kg bidona 8 çeşit sığar: sınır değil, eksik malzeme hatası gelir.
+    await expect(withSize("3 kg", 3000).prepare(tooMany(8))).rejects.toThrow(
+      /artık mevcut değil/,
+    );
   });
 });
 
@@ -618,5 +613,38 @@ describe("CustomPickleService.quote", () => {
     expect(tukenen).toBeDefined();
     expect(tukenen!.inStock).toBe(false);
     expect(tukenen!.isAvailable).toBe(false);
+  });
+});
+
+describe("CustomPickleService.prepare — pancar su rengi kilidi", () => {
+  const ingredients = [
+    ingredient("salatalik"),
+    ingredient("pancar", { brineKey: "RED" }),
+  ];
+
+  it("suyu boyayan malzeme varken başka su rengini reddeder", async () => {
+    await expect(
+      service(new FakeRepository(ingredients)).prepare({
+        ...VALID_INPUT,
+        ingredientIds: ["salatalik", "pancar"],
+        brine: "WHITE",
+      }),
+    ).rejects.toThrow("Kırmızı su");
+  });
+
+  it("kilitli su rengiyle kabul eder; malzeme çıkınca kilit kalkar", async () => {
+    const svc = service(new FakeRepository(ingredients));
+    const locked = await svc.prepare({
+      ...VALID_INPUT,
+      ingredientIds: ["salatalik", "pancar"],
+      brine: "RED",
+    });
+    expect(locked.customization.brine).toBe("RED");
+    const free = await svc.prepare({
+      ...VALID_INPUT,
+      ingredientIds: ["salatalik"],
+      brine: "WHITE",
+    });
+    expect(free.customization.brine).toBe("WHITE");
   });
 });

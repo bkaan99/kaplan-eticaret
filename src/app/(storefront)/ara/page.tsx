@@ -1,13 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FilterPanel } from "@/components/storefront/filter-panel";
+import {
+  FilterPanel,
+  hasVisibleFilters,
+} from "@/components/storefront/filter-panel";
 import { MobileFilterDrawer } from "@/components/storefront/mobile-filter-drawer";
 import { Pagination } from "@/components/storefront/pagination";
 import { ProductGrid } from "@/components/storefront/product-grid";
 import { SortLinks } from "@/components/storefront/sort-links";
 import { getRequestPricing } from "@/modules/b2b/pricing-identity";
 import { catalogService } from "@/modules/catalog/container";
-import { parseListQuery, toSearchString } from "@/modules/catalog/query-params";
+import {
+  applyListingFilterSettings,
+  parseListQuery,
+  toSearchString,
+} from "@/modules/catalog/query-params";
+import { getCachedListingFilterSettings } from "@/modules/settings/cached";
 import { absoluteUrl } from "@/shared/site-url";
 
 export async function generateMetadata({
@@ -18,7 +26,8 @@ export async function generateMetadata({
   const hasFilters = Boolean(
     (query.sort && query.sort !== "manual") ||
     (query.brandSlugs && query.brandSlugs.length > 0) ||
-    (query.attributeFilters && Object.keys(query.attributeFilters).length > 0) ||
+    (query.attributeFilters &&
+      Object.keys(query.attributeFilters).length > 0) ||
     query.minPrice !== undefined ||
     query.maxPrice !== undefined,
   );
@@ -42,9 +51,10 @@ export async function generateMetadata({
     description,
     // Sayfalama otoritesini bölmemek için canonical her zaman /ara.
     alternates: { canonical: absoluteUrl("/ara") },
-    robots: hasFilters || page > 1
-      ? { index: false, follow: true }
-      : { index: true, follow: true },
+    robots:
+      hasFilters || page > 1
+        ? { index: false, follow: true }
+        : { index: true, follow: true },
     openGraph: {
       title,
       description,
@@ -56,9 +66,18 @@ export async function generateMetadata({
 async function SearchContent({
   searchParams,
 }: Pick<PageProps<"/ara">, "searchParams">) {
-  const query = parseListQuery(await searchParams);
+  const filterSettings = await getCachedListingFilterSettings();
+  const query = applyListingFilterSettings(
+    parseListQuery(await searchParams),
+    filterSettings,
+  );
   const isSearch = Boolean(query.search && query.search.trim().length > 0);
   const result = await catalogService.list(query, await getRequestPricing());
+  const showFilters = hasVisibleFilters(
+    result.attributeFacets,
+    result.brandFacet,
+    filterSettings,
+  );
 
   const title = isSearch
     ? `“${query.search}” için ${result.total} sonuç`
@@ -70,29 +89,40 @@ async function SearchContent({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         {!isSearch ? (
           <p className="text-sm text-muted-foreground">
-            Geleneksel fermantasyon yöntemiyle hazırlanan tüm doğal turşularımız ve lezzetlerimiz.
+            Geleneksel fermantasyon yöntemiyle hazırlanan tüm doğal turşularımız
+            ve lezzetlerimiz.
           </p>
         ) : null}
       </div>
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="hidden lg:block" aria-label="Filtreler">
-          <FilterPanel
-            action="/ara"
-            query={query}
-            attributeFacets={result.attributeFacets}
-            brandFacet={result.brandFacet}
-          />
-        </aside>
+      <div
+        className={`grid gap-8 ${showFilters ? "lg:grid-cols-[240px_1fr]" : ""}`}
+      >
+        {showFilters ? (
+          <aside className="hidden lg:block" aria-label="Filtreler">
+            <FilterPanel
+              action="/ara"
+              query={query}
+              attributeFacets={result.attributeFacets}
+              brandFacet={result.brandFacet}
+              showBrand={filterSettings.brand}
+              showPrice={filterSettings.price}
+            />
+          </aside>
+        ) : null}
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <MobileFilterDrawer>
-              <FilterPanel
-                action="/ara"
-                query={query}
-                attributeFacets={result.attributeFacets}
-                brandFacet={result.brandFacet}
-              />
-            </MobileFilterDrawer>
+            {showFilters ? (
+              <MobileFilterDrawer>
+                <FilterPanel
+                  action="/ara"
+                  query={query}
+                  attributeFacets={result.attributeFacets}
+                  brandFacet={result.brandFacet}
+                  showBrand={filterSettings.brand}
+                  showPrice={filterSettings.price}
+                />
+              </MobileFilterDrawer>
+            ) : null}
             <SortLinks basePath="/ara" query={query} />
           </div>
           {result.items.length === 0 ? (

@@ -83,7 +83,11 @@ export function AttributeCard({
           <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
             Değerler
           </p>
-          <Button size="sm" variant="outline" onClick={() => onAddValue(attribute)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onAddValue(attribute)}
+          >
             Değer ekle
           </Button>
         </div>

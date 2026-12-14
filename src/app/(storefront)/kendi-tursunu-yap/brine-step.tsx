@@ -23,20 +23,29 @@ function WaterGlass({ color }: { color: string }) {
 }
 
 export function BrineStep({ builder }: { builder: CustomPickleBuilderState }) {
-  const { brine, setBrine, brines } = builder;
+  const { brine, setBrine, brines, lockedBrine, lockedBy } = builder;
 
   return (
     <Step index={4} title="Salamura suyu">
+      {lockedBrine ? (
+        <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          {lockedBy} suyu boyadığı için salamura{" "}
+          <strong>{lockedBrine.label}</strong> olarak kilitlendi. Rengi
+          değiştirmek için önce bu malzemeyi çıkarın.
+        </p>
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         {brines.map((item) => {
           const active = brine === item.key;
+          const locked = lockedBrine !== null && item.key !== lockedBrine.key;
           return (
             <button
               key={item.key}
               type="button"
               aria-pressed={active}
+              disabled={locked}
               onClick={() => setBrine(item.key)}
-              className="relative flex items-center gap-4 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left transition-colors hover:border-primary/40"
+              className="relative flex items-center gap-4 rounded-2xl border-2 border-slate-200 bg-white p-4 text-left transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200"
             >
               {active ? (
                 <motion.span

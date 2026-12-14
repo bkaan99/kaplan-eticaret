@@ -1,8 +1,17 @@
+export type BannerPlacement = "HERO" | "PROMO";
+
 export interface BannerRow {
   id: string;
+  placement: BannerPlacement;
   title: string;
+  highlight: string | null;
+  eyebrow: string | null;
+  description: string | null;
   imageUrl: string;
   linkUrl: string | null;
+  ctaLabel: string | null;
+  secondaryLinkUrl: string | null;
+  secondaryCtaLabel: string | null;
   sortOrder: number;
   startsAt: string | null;
   endsAt: string | null;

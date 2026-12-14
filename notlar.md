@@ -4,7 +4,7 @@ Tarih: 14 Aralık 2026
 
 ## Kendi Turşunu Yap — bidon ölçüsüne göre seçilebilir malzeme sayısı
 
-Durum: yapılacak
+Durum: yapıldı — 1 kg → 4, 2 kg → 6, 3 kg ve üstü → 8 çeşit; vitrinde ve sepete eklemede aynı kural
 
 Kendi Turşunu Yap sayfasında bidon ölçüsüne göre seçilebilecek malzeme çeşidi şöyle olmalı:
 
@@ -26,7 +26,7 @@ Beklenen davranış:
 
 ## Arama — debounce süresi 1 saniye olsun
 
-Durum: yapılacak
+Durum: yapıldı — 1000 ms bekleme + istek süresi ~2 sn hissettiriyordu; bekleme 450 ms'ye indirildi, sonuçlar ~1 sn içinde geliyor
 
 Arama motorundaki debounce süresi uzun geliyor. Kullanıcı bunu yaklaşık 2 saniye olarak görüyor. Bekleme süresi 1 saniye olmalı.
 
@@ -39,7 +39,7 @@ Mevcut kod notu: aynı dosyada gecikme şu an `1000` ms olarak yazıyor. Yine de
 
 ## Kendi Turşunu Yap — bidon fiyatının iki katına çıkması
 
-Durum: yerel kodda düzeltildi, yayın bekliyor
+Durum: yapıldı ve yayında (6032995)
 
 Bidon fiyatı belliyken malzeme eklenince tutar iki katına çıkıyordu. Örnek: 1 kg kavanoz 400 TL, malzeme eklenince toplam 800 TL oluyordu.
 
@@ -57,7 +57,7 @@ Yerel düzeltme malzeme farkını bidon fiyatına göre hesaplıyor. Canlı site
 
 ## Ana sayfa bannerı — admin panelindeki İçerik bölümünden ayarlansın
 
-Durum: yapılacak
+Durum: yapıldı — Admin → İçerik → Ana Sayfa Bannerları → "Ana banner slaytları"; mevcut 3 slayt panele taşındı (migration 0012)
 
 Ana sayfanın üstündeki banner admin panelinden ayarlanabilmeli. Yönetim yeri admin panelindeki İçerik bölümü olmalı.
 
@@ -73,7 +73,7 @@ Beklenen davranış:
 
 ## Kendi Turşunu Yap — pancar rengi kilitlenmeli
 
-Durum: yapılacak
+Durum: yapıldı — pancar (suyu boyayan malzeme) bidondayken su rengi kilitli; sepete eklemede de sunucu kontrol ediyor
 
 Pancar seçilince bidonun suyu kırmızı olur. Bu renk kilitlenmeli.
 
@@ -88,7 +88,7 @@ Beklenen davranış:
 
 ## Arama — exact search yerine ürün başlığından aransın
 
-Durum: yapılacak
+Durum: yapıldı — yalnızca ürün başlığında, kelime sırası ve Türkçe harf farkı gözetmeden arıyor
 
 Arama özelliği exact search ile çalışmamalı. Arama ürün başlığından yapılmalı.
 
@@ -103,7 +103,7 @@ Beklenen davranış:
 
 ## Alt bilgi — “Kırılmaz Ambalaj” yazısından hava yastığı ifadesi silinsin
 
-Durum: yapılacak
+Durum: yapıldı
 
 Alt bilgideki “Kırılmaz Ambalaj” yazısında hava yastığı alanı silinmeli.
 
@@ -117,7 +117,7 @@ Beklenen davranış:
 
 ## Ürün listeleri — filtreleme admin panelinden kontrol edilsin
 
-Durum: yapılacak
+Durum: yapıldı — Admin → Nitelikler → Vitrin filtreleri (marka, fiyat); nitelikler kendi "Vitrin filtresi" ayarıyla
 
 Ürün listelerindeki filtreleme özelliği kontrollü olmalı. Hangi filtrelerin görüneceği admin panelinden ayarlanabilmeli.
 

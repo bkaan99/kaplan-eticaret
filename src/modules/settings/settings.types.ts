@@ -12,3 +12,9 @@ export interface ShippingSettings {
   freeShippingThreshold: number;
   flatRate: number;
 }
+
+/** Ürün listelerindeki (kategori ve arama) filtrelerin görünürlüğü. */
+export interface ListingFilterSettings {
+  brand: boolean;
+  price: boolean;
+}

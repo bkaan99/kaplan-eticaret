@@ -1,7 +1,24 @@
 "use client";
 
-export const toLocalInput = (iso: string | null) =>
-  iso ? iso.slice(0, 16) : "";
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * ISO tarih → `<input type="datetime-local">` değeri, tarayıcının yerel saatinde.
+ * (`iso.slice(0, 16)` UTC saatini yerel saat gibi gösteriyordu.)
+ */
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** `datetime-local` (yerel, saat dilimsiz) → saat dilimli ISO; sunucu UTC sanmasın. */
+export function fromLocalInput(value: string): string {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
 
 export function Notice({
   message,

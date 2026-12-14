@@ -31,17 +31,37 @@ function FacetGroup({
   );
 }
 
-/** JavaScript gerektirmeyen, GET formu tabanlı filtre paneli. */
+/** Panelde açık ve gösterilecek değeri olan en az bir filtre var mı? */
+export function hasVisibleFilters(
+  attributeFacets: Facet[],
+  brandFacet: Facet | null,
+  settings: { brand: boolean; price: boolean },
+): boolean {
+  return (
+    settings.price ||
+    (settings.brand && brandFacet !== null) ||
+    attributeFacets.length > 0
+  );
+}
+
+/**
+ * JavaScript gerektirmeyen, GET formu tabanlı filtre paneli. Hangi filtrelerin
+ * görüneceği yönetim panelinden (Nitelikler → Vitrin filtreleri) ayarlanır.
+ */
 export function FilterPanel({
   action,
   query,
   attributeFacets,
   brandFacet,
+  showBrand = true,
+  showPrice = true,
 }: {
   action: string;
   query: ProductListQuery;
   attributeFacets: Facet[];
   brandFacet: Facet | null;
+  showBrand?: boolean;
+  showPrice?: boolean;
 }) {
   return (
     <form action={action} method="get" className="flex flex-col gap-5">
@@ -52,7 +72,7 @@ export function FilterPanel({
         <input type="hidden" name="sirala" value={query.sort} />
       ) : null}
 
-      {brandFacet ? (
+      {showBrand && brandFacet ? (
         <FacetGroup
           title="Marka"
           name="marka"
@@ -71,29 +91,31 @@ export function FilterPanel({
         />
       ))}
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">Fiyat (TL)</legend>
-        <div className="flex items-center gap-2">
-          <input
-            name="fiyat-min"
-            type="number"
-            min="0"
-            placeholder="En az"
-            defaultValue={query.minPrice}
-            aria-label="En düşük fiyat"
-            className="w-full rounded-theme border border-border px-2 py-1 text-sm"
-          />
-          <input
-            name="fiyat-max"
-            type="number"
-            min="0"
-            placeholder="En çok"
-            defaultValue={query.maxPrice}
-            aria-label="En yüksek fiyat"
-            className="w-full rounded-theme border border-border px-2 py-1 text-sm"
-          />
-        </div>
-      </fieldset>
+      {showPrice ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">Fiyat (TL)</legend>
+          <div className="flex items-center gap-2">
+            <input
+              name="fiyat-min"
+              type="number"
+              min="0"
+              placeholder="En az"
+              defaultValue={query.minPrice}
+              aria-label="En düşük fiyat"
+              className="w-full rounded-theme border border-border px-2 py-1 text-sm"
+            />
+            <input
+              name="fiyat-max"
+              type="number"
+              min="0"
+              placeholder="En çok"
+              defaultValue={query.maxPrice}
+              aria-label="En yüksek fiyat"
+              className="w-full rounded-theme border border-border px-2 py-1 text-sm"
+            />
+          </div>
+        </fieldset>
+      ) : null}
 
       <div className="flex gap-2">
         <button

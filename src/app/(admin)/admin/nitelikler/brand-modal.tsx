@@ -137,11 +137,7 @@ export function BrandModal({
               Vazgeç
             </Button>
             <Button type="submit" disabled={pending || !name.trim()}>
-              {pending
-                ? "Kaydediliyor…"
-                : editingBrand
-                  ? "Güncelle"
-                  : "Kaydet"}
+              {pending ? "Kaydediliyor…" : editingBrand ? "Güncelle" : "Kaydet"}
             </Button>
           </div>
         </form>

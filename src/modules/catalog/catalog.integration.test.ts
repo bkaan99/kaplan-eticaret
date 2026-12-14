@@ -144,6 +144,16 @@ describe("Catalog (veritabanı)", () => {
     expect(result.items.map((i) => i.name)).toEqual([`Mavi Düz ${tag}`]);
   });
 
+  it("başlıkta kelime sırasından ve Türkçe harften bağımsız arar", async () => {
+    const result = await list({ q: `${tag} kirmizi` });
+    expect(result.items.map((i) => i.name)).toEqual([`Kırmızı Pamuk ${tag}`]);
+  });
+
+  it("yalnızca başlıkta arar: marka adı ve SKU eşleşme üretmez", async () => {
+    expect((await list({ q: `Marka A ${tag}` })).items).toEqual([]);
+    expect((await list({ q: `mavi-duz-${tag}-1` })).items).toEqual([]);
+  });
+
   it("facet sayılarını mevcut kapsamdan üretir", async () => {
     const result = await list({}, slug("kok"));
     const color = result.attributeFacets.find((f) => f.slug === slug("renk"));

@@ -9,6 +9,9 @@ import { formatMoney } from "@/shared/money";
 import type { ProductCard } from "@/modules/catalog/catalog.types";
 import { liveSearchAction } from "./search-actions";
 
+/** Yazmayı bıraktıktan sonra canlı aramanın başlaması için beklenen süre. */
+const LIVE_SEARCH_DELAY_MS = 450;
+
 interface SearchFormProps {
   className?: string;
 }
@@ -50,7 +53,9 @@ export function SearchForm({ className = "" }: SearchFormProps) {
     }
   }
 
-  // Debounce mekanizması (1 saniye / 1000ms gecikme ile sunucuya istek atar)
+  // Yazma bittikten sonra kısa bekleyip sunucuya sorar. Bekleme + istek süresi
+  // toplamda ~1 saniyede sonuç gösterecek şekilde tutulur (1000 ms bekleme,
+  // isteğin süresiyle birlikte ~2 saniye hissettiriyordu).
   useEffect(() => {
     const trimmed = query.trim();
     latestQueryRef.current = trimmed;
@@ -72,7 +77,7 @@ export function SearchForm({ className = "" }: SearchFormProps) {
           // Arama hatasında kullanıcı deneyimini bozmamak için sessizce geç
         }
       });
-    }, 1000);
+    }, LIVE_SEARCH_DELAY_MS);
 
     return () => clearTimeout(timer);
   }, [query]);
