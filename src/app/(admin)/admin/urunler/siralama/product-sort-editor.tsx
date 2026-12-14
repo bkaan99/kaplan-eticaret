@@ -1,5 +1,6 @@
 "use client";
 
+import { Reorder, useDragControls } from "motion/react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -82,6 +83,9 @@ export function ProductSortEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] text-slate-500">
           Üstteki ürün vitrinde önce görünür. {items.length} ürün.
+          {canWrite
+            ? " Satırı soldaki tutamaçtan sürükleyerek veya oklarla taşıyın."
+            : ""}
         </p>
         {canWrite ? (
           <Button type="button" disabled={!dirty || pending} onClick={save}>
@@ -94,79 +98,165 @@ export function ProductSortEditor({
           {message}
         </p>
       ) : null}
-      <ol className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <Reorder.Group
+        as="ol"
+        axis="y"
+        values={items}
+        onReorder={(next: SortableProduct[]) => {
+          if (!canWrite || pending) return;
+          setItems(next);
+          setMessage(null);
+        }}
+        className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+      >
         {items.map((item, index) => (
-          <li
+          <SortRow
             key={item.id}
-            className="flex items-center gap-3 px-3 py-2.5 sm:px-4"
-          >
-            <span className="w-7 shrink-0 text-right text-[12px] font-semibold text-slate-400 tabular-nums">
-              {index + 1}
-            </span>
-            <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-              <Image
-                src={item.imageUrl ?? "/placeholder.svg"}
-                alt=""
-                fill
-                sizes="40px"
-                className="object-cover"
-              />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium text-slate-900">
-                {item.name}
-              </span>
-              <span className="block truncate text-[11px] text-slate-400">
-                {item.categoryName} · {STATUS_LABEL[item.status]}
-              </span>
-            </span>
-            {canWrite ? (
-              <span className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  disabled={index === 0 || pending}
-                  onClick={() => moveTo(index, 0)}
-                  aria-label={`${item.name} ürününü en üste taşı`}
-                  title="En üste taşı"
-                >
-                  ⤒
-                </button>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  disabled={index === 0 || pending}
-                  onClick={() => move(index, -1)}
-                  aria-label={`${item.name} ürününü yukarı taşı`}
-                  title="Yukarı taşı"
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  disabled={index === items.length - 1 || pending}
-                  onClick={() => move(index, 1)}
-                  aria-label={`${item.name} ürününü aşağı taşı`}
-                  title="Aşağı taşı"
-                >
-                  ▼
-                </button>
-                <button
-                  type="button"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-                  disabled={index === items.length - 1 || pending}
-                  onClick={() => moveTo(index, items.length - 1)}
-                  aria-label={`${item.name} ürününü en alta taşı`}
-                  title="En alta taşı"
-                >
-                  ⤓
-                </button>
-              </span>
-            ) : null}
-          </li>
+            item={item}
+            index={index}
+            count={items.length}
+            canWrite={canWrite}
+            disabled={pending}
+            onMove={(direction) => move(index, direction)}
+            onMoveTo={(target) => moveTo(index, target)}
+          />
         ))}
-      </ol>
+      </Reorder.Group>
     </div>
+  );
+}
+
+/**
+ * Sıralanabilir satır: soldaki tutamaçtan sürüklenir (fare ve dokunmatik).
+ * Satırın geri kalanı sürüklemeyi başlatmaz; böylece mobilde sayfa kaydırılabilir
+ * ve oklar tıklanabilir kalır.
+ */
+function SortRow({
+  item,
+  index,
+  count,
+  canWrite,
+  disabled,
+  onMove,
+  onMoveTo,
+}: {
+  item: SortableProduct;
+  index: number;
+  count: number;
+  canWrite: boolean;
+  disabled: boolean;
+  onMove: (direction: -1 | 1) => void;
+  onMoveTo: (target: number) => void;
+}) {
+  const controls = useDragControls();
+  const [dragging, setDragging] = useState(false);
+
+  return (
+    <Reorder.Item
+      as="li"
+      value={item}
+      dragListener={false}
+      dragControls={controls}
+      onDragStart={() => setDragging(true)}
+      onDragEnd={() => setDragging(false)}
+      className={`relative flex items-center gap-3 border-b border-slate-100 bg-white px-3 py-2.5 last:border-b-0 sm:px-4 ${
+        dragging ? "z-10 shadow-lg ring-1 ring-emerald-300" : ""
+      }`}
+    >
+      {canWrite ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onPointerDown={(event) => {
+            if (disabled) return;
+            event.preventDefault();
+            controls.start(event);
+          }}
+          className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30"
+          aria-label={`${item.name} ürününü sürükleyerek taşı`}
+          title="Sürükleyerek taşı"
+        >
+          <svg
+            width="12"
+            height="18"
+            viewBox="0 0 12 18"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle cx="3" cy="3" r="1.5" />
+            <circle cx="9" cy="3" r="1.5" />
+            <circle cx="3" cy="9" r="1.5" />
+            <circle cx="9" cy="9" r="1.5" />
+            <circle cx="3" cy="15" r="1.5" />
+            <circle cx="9" cy="15" r="1.5" />
+          </svg>
+        </button>
+      ) : null}
+      <span className="w-7 shrink-0 text-right text-[12px] font-semibold text-slate-400 tabular-nums">
+        {index + 1}
+      </span>
+      <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+        <Image
+          src={item.imageUrl ?? "/placeholder.svg"}
+          alt=""
+          fill
+          sizes="40px"
+          className="pointer-events-none object-cover"
+          draggable={false}
+        />
+      </span>
+      <span className="min-w-0 flex-1 select-none">
+        <span className="block truncate text-[13px] font-medium text-slate-900">
+          {item.name}
+        </span>
+        <span className="block truncate text-[11px] text-slate-400">
+          {item.categoryName} · {STATUS_LABEL[item.status]}
+        </span>
+      </span>
+      {canWrite ? (
+        <span className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+            disabled={index === 0 || disabled}
+            onClick={() => onMoveTo(0)}
+            aria-label={`${item.name} ürününü en üste taşı`}
+            title="En üste taşı"
+          >
+            ⤒
+          </button>
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+            disabled={index === 0 || disabled}
+            onClick={() => onMove(-1)}
+            aria-label={`${item.name} ürününü yukarı taşı`}
+            title="Yukarı taşı"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+            disabled={index === count - 1 || disabled}
+            onClick={() => onMove(1)}
+            aria-label={`${item.name} ürününü aşağı taşı`}
+            title="Aşağı taşı"
+          >
+            ▼
+          </button>
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+            disabled={index === count - 1 || disabled}
+            onClick={() => onMoveTo(count - 1)}
+            aria-label={`${item.name} ürününü en alta taşı`}
+            title="En alta taşı"
+          >
+            ⤓
+          </button>
+        </span>
+      ) : null}
+    </Reorder.Item>
   );
 }
