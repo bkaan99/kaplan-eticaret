@@ -148,6 +148,21 @@ describe("ingredientExtra", () => {
     expect(ingredientExtra("2.5", 3000).toFixed(2)).toBe("7.50");
     expect(ingredientExtra("4", null).toFixed(2)).toBe("4.00");
   });
+
+  it("bidon kilo fiyatıyla aynı malzemeyi ikinci kez eklemez", () => {
+    expect(ingredientExtra("400", 1000, 100, "400").toFixed(2)).toBe("0.00");
+    expect(ingredientExtra("400", 2000, 100, "800").toFixed(2)).toBe("0.00");
+    expect(ingredientExtra("400", 3000, 100, "1200").toFixed(2)).toBe("0.00");
+  });
+
+  it("daha pahalı malzemenin farkını bidon fiyatına ekler", () => {
+    expect(ingredientExtra("450", 1000, 100, "400").toFixed(2)).toBe("50.00");
+    expect(ingredientExtra("350", 1000, 100, "400").toFixed(2)).toBe("-50.00");
+  });
+
+  it("küçük malzeme ücretini ek ücret olarak eklemeye devam eder", () => {
+    expect(ingredientExtra("8", 5000, 100, "379.90").toFixed(2)).toBe("40.00");
+  });
 });
 
 describe("customizationKey", () => {

@@ -12,7 +12,6 @@ import {
   type PickleBrineOption,
   type PickleSpiceOption,
 } from "@/modules/custom-pickle/custom-pickle.types";
-import { formatMoney } from "@/shared/money";
 import { type FormState } from "./ingredient-form";
 
 interface PendingCrop {
@@ -188,7 +187,7 @@ export function IngredientModal({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="flex flex-col gap-1.5 text-xs font-bold text-slate-700">
-              Ek Ücret (TL / kg)
+              Kilo Fiyatı (TL / kg)
               <input
                 className={inputClass}
                 inputMode="decimal"
@@ -198,7 +197,8 @@ export function IngredientModal({
               />
               {Number.isFinite(priceNumber) && priceNumber > 0 ? (
                 <span className="font-normal text-emerald-600 text-[11px]">
-                  5 kg bidonda +{formatMoney(priceNumber * 5)} yansır
+                  Bidon fiyatıyla aynı kilo tutarı toplamı değiştirmez; fark
+                  varsa tutara yansır.
                 </span>
               ) : (
                 <span className="font-normal text-slate-400 text-[11px]">

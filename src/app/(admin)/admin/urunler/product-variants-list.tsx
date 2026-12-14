@@ -248,13 +248,14 @@ export function ProductVariantsList({
           </CardTitle>
           <p className="mt-0.5 text-xs text-slate-500">
             {isCustomPickle
-              ? "Her satır bir bidon boyutudur. Fiyat, o boyuttaki boş bidonun taban tutarıdır; malzemelerin kilo başı ücreti bidon ağırlığıyla çarpılıp eklenir."
+              ? "Her satır bir bidon boyutudur. Fiyat, o boyuttaki bidonun satış tutarıdır. Malzeme kilo fiyatı bu tutarla aynıysa toplam değişmez; fark varsa yansır."
               : "Her satır bir varyanttır ve kendi fiyatı vardır. Kaydedince müşteri ürün sayfasında boyutu seçer, fiyat seçime göre değişir."}
           </p>
           {isCustomPickle ? (
             <p className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
-              Örnek: 5 LT bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret. Boyut adını
-              &quot;5 LT bidon&quot; veya &quot;1 LT kavanoz&quot; yazın.
+              Örnek: 1 kg kavanoz 400 ₺ ve malzeme 400 ₺/kg ise toplam 400 ₺
+              kalır. Boyut adını &quot;5 LT bidon&quot; veya &quot;1 kg
+              kavanoz&quot; yazın.
             </p>
           ) : null}
         </div>

@@ -55,13 +55,23 @@ export class CheckoutPricingEngine {
       })),
       { customerGroupId },
     );
-    const custom = await quoteCustomizations(lines, this.deps.customizations);
+    const custom = await quoteCustomizations(
+      lines.map((record) => ({
+        ...record,
+        unitPrice: unitPrices.get(record.variantId) ?? record.price,
+      })),
+      this.deps.customizations,
+    );
     const priced: PricedLine[] = lines.map((record, index) => {
       const base = unitPrices.get(record.variantId) ?? toDecimal(record.price);
       const quote = custom[index];
       return {
         record,
-        unitPrice: quote ? base.plus(quote.extra) : base,
+        unitPrice: quote
+          ? base.plus(quote.extra).greaterThan(0)
+            ? base.plus(quote.extra)
+            : toDecimal(0)
+          : base,
         custom: quote,
       };
     });

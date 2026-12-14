@@ -1,4 +1,5 @@
 import type Decimal from "decimal.js";
+import type { MoneyInput } from "@/shared/money";
 
 /**
  * Bir özelleştirilmiş satırın fiyatlandırma, geçerlilik ve sipariş snapshot verisi.
@@ -26,6 +27,10 @@ export interface CustomizationLineItem {
   weightGram?: number | null;
   /** Varyant seçenek etiketleri (örn: ["5 kg bidon", "Sirkeli"]) */
   optionLabels?: string[];
+  /** Satırın liste fiyatı; özel bidonda malzeme farkı buna göre hesaplanır. */
+  price?: MoneyInput | null;
+  /** Müşteriye uygulanan birim fiyat; varsa liste fiyatının önüne geçer. */
+  unitPrice?: MoneyInput | null;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   totalShare,
   type PickleShares,
 } from "@/modules/custom-pickle/custom-pickle.shares";
+import { ingredientExtra } from "@/modules/custom-pickle/custom-pickle.pricing";
 import {
   DEFAULT_BRINE_CONFIG,
   DEFAULT_SPICE_CONFIG,
@@ -40,14 +41,18 @@ export interface BuilderMessage {
   error: boolean;
 }
 
-/** Sunucudaki hesapla aynı: kg başı ücret × bidon kilosu × pay, kuruşa yuvarlanır. */
+/** Sunucudaki hesapla aynı: malzeme farkı veya ek ücret, kuruşa yuvarlanır. */
 export function extraFor(
   ingredient: IngredientView,
   size: BuilderSize | undefined,
   share: number = FULL_SHARE,
 ): number {
-  const kg = size?.weightGram ? size.weightGram / 1000 : 1;
-  return Math.round(Number(ingredient.pricePerKg) * kg * share) / FULL_SHARE;
+  return ingredientExtra(
+    ingredient.pricePerKg,
+    size?.weightGram ?? null,
+    share ?? FULL_SHARE,
+    size?.price ?? null,
+  ).toNumber();
 }
 
 export function useCustomPickleBuilder(
@@ -134,7 +139,7 @@ export function useCustomPickleBuilder(
     (sum, item) => sum + extraFor(item, size, shares[item.id]),
     0,
   );
-  const unit = Math.round((base + extras) * 100) / 100;
+  const unit = Math.max(0, Math.round((base + extras) * 100) / 100);
   const hasVegetable = vegetables.length > 0;
   const filled = totalShare(shares);
   const isFull = hasVegetable && filled === FULL_SHARE;

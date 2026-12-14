@@ -315,7 +315,7 @@ export class CartService {
       { customerGroupId },
     );
 
-    const custom = await this.quoteCustomizations(items);
+    const custom = await this.quoteCustomizations(items, unitPrices);
 
     const lines: CartLine[] = items.map((item, index) => {
       const evaluated = evaluateLine(item);
@@ -328,7 +328,11 @@ export class CartService {
         evaluated.issue ?? (customBroken ? "UNAVAILABLE" : null);
       const available = evaluated.available;
       const base = unitPrices.get(item.variantId) ?? toDecimal(item.price);
-      const unit = quote ? base.plus(quote.extra) : base;
+      const unit = quote
+        ? toDecimal(base.plus(quote.extra)).greaterThan(0)
+          ? base.plus(quote.extra)
+          : toDecimal(0)
+        : base;
       const lineTotal = unit.times(item.quantity);
       const optionLabel = item.optionLabels.length
         ? item.optionLabels.join(" / ")
@@ -368,8 +372,16 @@ export class CartService {
   }
 
   /** Özelleştirilmiş satırların güncel ek ücretleri; diğer satırlar için boş döner. */
-  private async quoteCustomizations(items: CartItemRecord[]) {
+  private async quoteCustomizations(
+    items: CartItemRecord[],
+    unitPrices: Map<string, Decimal>,
+  ) {
     if (!this.customizations) return items.map(() => undefined);
-    return this.customizations.quote(items);
+    return this.customizations.quote(
+      items.map((item) => ({
+        ...item,
+        unitPrice: unitPrices.get(item.variantId) ?? item.price,
+      })),
+    );
   }
 }

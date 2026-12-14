@@ -63,7 +63,12 @@ export function BuilderInsights({
                 {shares[item.id] !== undefined ? ` %${shares[item.id]}` : ""}
               </dt>
               <dd>
-                +{formatMoney(extraFor(item, size, shares[item.id]), currency)}
+                {(() => {
+                  const extra = extraFor(item, size, shares[item.id]);
+                  if (extra === 0) return "dahil";
+                  if (extra < 0) return formatMoney(extra, currency);
+                  return `+${formatMoney(extra, currency)}`;
+                })()}
               </dd>
             </div>
           ))}

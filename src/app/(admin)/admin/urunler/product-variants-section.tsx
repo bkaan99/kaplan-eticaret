@@ -104,14 +104,14 @@ export function ProductVariantsSection({
               <p className="text-xs leading-relaxed text-amber-900/80">
                 Müşteriler turşu kurmaya başlarken ilk olarak buradan tanımlanan
                 bir bidon boyutu seçer. Girdiğiniz <strong>Fiyat</strong>, o
-                boyuttaki boş bidonun taban tutarıdır. Müşteri sebze ve baharat
-                eklediğinde, o malzemenin kilo başı ücreti buradaki{" "}
-                <strong>bidon hacmi (LT)</strong> ile çarpılarak sepete
-                eklenir.
+                boyuttaki bidonun satış tutarıdır. Müşteri sebze ve baharat
+                eklediğinde, malzemenin kilo fiyatı bu tutarın kilo karşılığıyla
+                karşılaştırılır; aynıysa toplam değişmez, fark varsa yansır.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-2 pt-1 text-[11px] text-amber-800 font-semibold">
                 <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5">
-                  Örnek: 5 LT bidonda 8 ₺/kg kornişon = +40 ₺ ek ücret
+                  Örnek: 1 kg kavanoz 400 ₺ ve malzeme 400 ₺/kg ise toplam 400 ₺
+                  kalır
                 </span>
                 <span className="rounded-full bg-amber-200/70 px-2.5 py-0.5">
                   Boyut adını &quot;5 LT bidon&quot; veya &quot;1 LT
@@ -684,12 +684,12 @@ export function ProductVariantsSection({
             </h4>
             <div className="mt-2.5 space-y-1.5 text-xs text-slate-600">
               <p>
-                <strong>Toplam Fiyat =</strong> Taban Bidon Fiyatı + Malzemeler
-                Ek Ücreti + Salamura / Acılık Ek Ücreti
+                <strong>Toplam Fiyat =</strong> Bidon Fiyatı + Malzeme farkı
               </p>
               <p className="text-[11px] text-slate-500">
-                Müşteri 5 LT bidon seçtiğinde malzeme kg fiyatı 5 ile çarpılır;
-                10 LT seçtiğinde 10 ile çarpılır.
+                Malzeme kilo fiyatı bidonun kilo fiyatıyla aynıysa toplam bidon
+                fiyatında kalır. Daha pahalı malzeme farkı ekler, daha ucuz
+                malzeme farkı düşer.
               </p>
             </div>
           </div>

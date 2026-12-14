@@ -1,13 +1,9 @@
-import {
-  equalShares,
-  FULL_SHARE,
-  sharesAreValid,
-} from "./custom-pickle.shares";
+import { equalShares, sharesAreValid } from "./custom-pickle.shares";
 import { createHash } from "node:crypto";
-import type Decimal from "decimal.js";
 import type { AuditLogger } from "@/shared/audit";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/errors";
-import { roundMoney, toDecimal } from "@/shared/money";
+import { toDecimal } from "@/shared/money";
+import { ingredientExtra } from "./custom-pickle.pricing";
 import { availableQuantity } from "../catalog/availability";
 import type { PriceResolver, PricingContext } from "../catalog/pricing";
 import type {
@@ -39,27 +35,7 @@ import {
   type StoredCustomization,
 } from "./custom-pickle.types";
 
-/** Bidonun kilogramı; tanımlı değilse 1 kg sayılır. */
-export function bidonKg(weightGram: number | null): Decimal {
-  return weightGram && weightGram > 0
-    ? toDecimal(weightGram).dividedBy(1000)
-    : toDecimal(1);
-}
-
-/** Malzemenin bu bidondaki ek ücreti: kg başı ücret × bidon kilosu. */
-/** Malzemenin bidondaki payı kadar ücreti; pay verilmezse bidonun tamamı üzerinden hesaplanır. */
-export function ingredientExtra(
-  pricePerKg: Decimal.Value,
-  weightGram: number | null,
-  share: number = FULL_SHARE,
-): Decimal {
-  return roundMoney(
-    toDecimal(pricePerKg)
-      .times(bidonKg(weightGram))
-      .times(share)
-      .dividedBy(FULL_SHARE),
-  );
-}
+export { bidonKg, ingredientExtra } from "./custom-pickle.pricing";
 
 /** Aynı seçim aynı anahtarı üretir; sepette aynı bidon tek satırda toplanır. */
 export function customizationKey(customization: StoredCustomization): string {
@@ -374,15 +350,12 @@ export class CustomPickleService
                 ? line.optionLabels.join(" ")
                 : null,
             );
-      return { stored, weightGram };
+      const pricedLine = line as CustomizationLineItem;
+      const jarPrice = pricedLine.unitPrice ?? pricedLine.price ?? null;
+      return { stored, weightGram, jarPrice };
     });
 
-    const activeEntries = parsedLines.filter(
-      (
-        entry,
-      ): entry is { stored: StoredCustomization; weightGram: number | null } =>
-        entry !== null,
-    );
+    const activeEntries = parsedLines.filter((entry) => entry !== null);
 
     if (activeEntries.length === 0) {
       return lines.map(() => undefined);
@@ -405,7 +378,7 @@ export class CustomPickleService
 
     return parsedLines.map((entry) => {
       if (!entry) return undefined;
-      const { stored: customization, weightGram } = entry;
+      const { stored: customization, weightGram, jarPrice } = entry;
       const found = customization.ingredientIds
         .map((id) => records.get(id))
         .filter((item): item is IngredientRecord => item !== undefined)
@@ -433,7 +406,12 @@ export class CustomPickleService
           id: item.id,
           name: item.name,
           share,
-          extra: ingredientExtra(item.pricePerKg, weightGram, share),
+          extra: ingredientExtra(
+            item.pricePerKg,
+            weightGram,
+            share,
+            jarPrice,
+          ),
         };
       });
       const extra = priced.reduce(
