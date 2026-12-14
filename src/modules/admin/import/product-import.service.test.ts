@@ -36,6 +36,10 @@ class FakeProducts implements ProductAdminRepository {
   }
   async update() {}
   async addRedirect() {}
+  async listForSort() {
+    return [];
+  }
+  async saveOrder() {}
 }
 
 class FakeImportRepo implements ImportRepository {

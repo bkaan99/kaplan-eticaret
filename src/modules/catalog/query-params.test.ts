@@ -5,7 +5,7 @@ describe("parseListQuery", () => {
   it("boş parametrelerde varsayılanları kullanır", () => {
     const query = parseListQuery({});
     expect(query).toMatchObject({
-      sort: "newest",
+      sort: "manual",
       page: 1,
       brandSlugs: [],
       attributeFilters: {},
@@ -45,7 +45,7 @@ describe("parseListQuery", () => {
       sayfa: "-4",
       "fiyat-min": "abc",
     });
-    expect(query.sort).toBe("newest");
+    expect(query.sort).toBe("manual");
     expect(query.page).toBe(1);
     expect(query.minPrice).toBeUndefined();
   });
@@ -61,7 +61,8 @@ describe("parseListQuery", () => {
 
 describe("toSearchString", () => {
   it("varsayılan değerleri URL'ye yazmaz", () => {
-    expect(toSearchString({ sort: "newest", page: 1 })).toBe("");
+    expect(toSearchString({ sort: "manual", page: 1 })).toBe("");
+    expect(toSearchString({ sort: "newest", page: 1 })).toBe("?sirala=newest");
   });
 
   it("parse edilen sorguyu geri üretir", () => {

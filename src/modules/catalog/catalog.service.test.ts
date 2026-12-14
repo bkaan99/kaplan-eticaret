@@ -15,11 +15,13 @@ const row = (
   price: string,
   day: number,
   name = id,
+  sortOrder = 0,
 ): ListingRow => ({
   id,
   name,
   createdAt: new Date(2026, 0, day),
   minPrice: new Decimal(price),
+  sortOrder,
 });
 
 const variant = (price: string, stock = 5): VariantRecord => ({
@@ -143,6 +145,19 @@ describe("filterByPrice / sortListing", () => {
 
   it("en yeni ürünü başa alır", () => {
     expect(sortListing(rows, "newest").map((r) => r.id)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+  });
+
+  it("elle verilen sırayı küçük değerden başlatır", () => {
+    const ordered = [
+      row("a", "100", 1, "a", 2),
+      row("b", "300", 3, "b", 0),
+      row("c", "200", 2, "c", 1),
+    ];
+    expect(sortListing(ordered, "manual").map((r) => r.id)).toEqual([
       "b",
       "c",
       "a",

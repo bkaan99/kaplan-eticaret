@@ -1,5 +1,6 @@
 import {
   DEFAULT_PAGE_SIZE,
+  DEFAULT_SORT,
   SORT_OPTIONS,
   type ProductListQuery,
   type SortOption,
@@ -29,7 +30,7 @@ function parsePositiveNumber(value: string | undefined): number | undefined {
 }
 
 function parseSort(value: string | undefined): SortOption {
-  return SORT_OPTIONS.find((option) => option === value) ?? "newest";
+  return SORT_OPTIONS.find((option) => option === value) ?? DEFAULT_SORT;
 }
 
 /** URL sorgu parametrelerini güvenli bir listeleme isteğine çevirir. */
@@ -69,7 +70,7 @@ export function toSearchString(
   const params = new URLSearchParams();
 
   if (query.search) params.set("q", query.search);
-  if (query.sort && query.sort !== "newest") params.set("sirala", query.sort);
+  if (query.sort && query.sort !== DEFAULT_SORT) params.set("sirala", query.sort);
   if (query.brandSlugs?.length) params.set("marka", query.brandSlugs.join(","));
   if (query.minPrice !== undefined) {
     params.set("fiyat-min", String(query.minPrice));

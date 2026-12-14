@@ -43,6 +43,7 @@ export interface ListingRow {
   name: string;
   createdAt: Date;
   minPrice: Decimal;
+  sortOrder: number;
 }
 
 export interface VariantRecord {
@@ -325,7 +326,7 @@ export class D1CatalogRepository implements CatalogRepository {
     const db = this.db();
     const rows = await db.query.product.findMany({
       where: buildWhere(db, filter),
-      columns: { id: true, name: true, createdAt: true },
+      columns: { id: true, name: true, createdAt: true, sortOrder: true },
       with: {
         variants: {
           where: eq(productVariant.isActive, true),
@@ -338,6 +339,7 @@ export class D1CatalogRepository implements CatalogRepository {
       id: row.id,
       name: row.name,
       createdAt: row.createdAt,
+      sortOrder: row.sortOrder,
       minPrice: row.variants.reduce(
         (min, variant) => (variant.price.lt(min) ? variant.price : min),
         row.variants[0]!.price,
@@ -541,7 +543,7 @@ export class D1CatalogRepository implements CatalogRepository {
       .select({ id: product.id })
       .from(product)
       .where(and(base, eq(product.isFeatured, true)))
-      .orderBy(desc(product.createdAt))
+      .orderBy(asc(product.sortOrder), asc(product.name))
       .limit(limit);
     if (featured.length >= limit) return featured.map((row) => row.id);
 
@@ -557,7 +559,7 @@ export class D1CatalogRepository implements CatalogRepository {
           ),
         ),
       )
-      .orderBy(desc(product.createdAt))
+      .orderBy(asc(product.sortOrder), asc(product.name))
       .limit(limit - featured.length);
     return [...featured, ...filler].map((row) => row.id);
   }

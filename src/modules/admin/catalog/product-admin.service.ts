@@ -11,6 +11,7 @@ import type {
   ProductListQuery,
   ProductListResult,
   ProductStatusCounts,
+  SortableProduct,
 } from "./product-admin.repository";
 import { productInputSchema, type ProductInput } from "./product.schema";
 
@@ -36,6 +37,33 @@ export class ProductAdminService {
 
   list(query: ProductListQuery): Promise<ProductListResult> {
     return this.products.list(query);
+  }
+
+  listForSort(categoryId?: string): Promise<SortableProduct[]> {
+    return this.products.listForSort(categoryId);
+  }
+
+  async saveOrder(
+    categoryId: string | null,
+    ids: unknown,
+    actor: Actor,
+  ): Promise<void> {
+    if (
+      !Array.isArray(ids) ||
+      ids.length > 2000 ||
+      ids.some((id) => typeof id !== "string" || id.length === 0)
+    ) {
+      throw new ValidationError("Sıralama listesi geçersiz");
+    }
+    await this.products.saveOrder(categoryId, ids);
+    await this.audit.log(
+      withActor(actor, {
+        action: "product.reorder",
+        entityType: "Product",
+        entityId: categoryId ?? "all",
+        after: { count: ids.length, categoryId },
+      }),
+    );
   }
 
   statusCounts(

@@ -6,6 +6,7 @@ import type {
 import { toSearchString } from "@/modules/catalog/query-params";
 
 const LABELS: Record<SortOption, string> = {
+  manual: "Önerilen",
   newest: "En yeni",
   "price-asc": "Fiyat (artan)",
   "price-desc": "Fiyat (azalan)",

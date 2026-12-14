@@ -230,6 +230,12 @@ async function ProductsContent({
         actions={
           <>
             <CsvDownloadLink href="/admin/disa-aktar/urunler" />
+            <Link
+              href="/admin/urunler/siralama"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Sırala
+            </Link>
             {canImport ? (
               <Link
                 href="/admin/urunler/ice-aktar"

@@ -48,7 +48,7 @@ export function FilterPanel({
       {query.search ? (
         <input type="hidden" name="q" value={query.search} />
       ) : null}
-      {query.sort !== "newest" ? (
+      {query.sort !== "manual" ? (
         <input type="hidden" name="sirala" value={query.sort} />
       ) : null}
 

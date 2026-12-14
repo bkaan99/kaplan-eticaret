@@ -71,6 +71,13 @@ class FakeRepo implements ProductAdminRepository {
   async addRedirect(from: string, to: string) {
     this.redirects.push([from, to]);
   }
+  async listForSort() {
+    return [];
+  }
+  savedOrder: { categoryId: string | null; ids: string[] } | null = null;
+  async saveOrder(categoryId: string | null, ids: string[]) {
+    this.savedOrder = { categoryId, ids };
+  }
 }
 
 const existingProduct = (): EditableProduct => ({
@@ -107,6 +114,28 @@ const existingProduct = (): EditableProduct => ({
     },
   ],
   images: [],
+});
+
+describe("ProductAdminService.saveOrder", () => {
+  it("geçersiz sıralama listesini reddeder", async () => {
+    const repo = new FakeRepo();
+    const service = new ProductAdminService(repo);
+    await expect(service.saveOrder(null, ["a", 1], actor)).rejects.toThrow(
+      "Sıralama listesi geçersiz",
+    );
+  });
+
+  it("geçerli sırayı kaydeder ve denetim kaydı yazar", async () => {
+    const repo = new FakeRepo();
+    const audit: AuditEntry[] = [];
+    const service = new ProductAdminService(repo, undefined, {
+      log: async (entry) => void audit.push(entry),
+      purgeOlderThan: async () => 0,
+    });
+    await service.saveOrder("cat1", ["p2", "p1"], actor);
+    expect(repo.savedOrder).toEqual({ categoryId: "cat1", ids: ["p2", "p1"] });
+    expect(audit[0]).toMatchObject({ action: "product.reorder" });
+  });
 });
 
 describe("ProductAdminService", () => {

@@ -70,6 +70,8 @@ export const product = sqliteTable(
     isFeatured: integer("isFeatured", { mode: "boolean" })
       .notNull()
       .default(false),
+    /** Vitrindeki elle sıralama; küçük değer önce gelir. */
+    sortOrder: integer("sortOrder").notNull().default(0),
     seoTitle: text("seoTitle"),
     seoDescription: text("seoDescription"),
     createdAt: timestamp("createdAt")
@@ -84,6 +86,7 @@ export const product = sqliteTable(
     index("Product_categoryId_idx").on(t.categoryId),
     index("Product_brandId_idx").on(t.brandId),
     index("Product_status_idx").on(t.status),
+    index("Product_sortOrder_idx").on(t.sortOrder),
   ],
 );
 

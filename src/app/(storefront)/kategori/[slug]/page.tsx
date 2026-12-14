@@ -30,7 +30,7 @@ export async function generateMetadata({
   const { category } = loaded.value;
   const query = parseListQuery(await searchParams, { categorySlug: slug });
   const hasFilters = Boolean(
-    (query.sort && query.sort !== "newest") ||
+    (query.sort && query.sort !== "manual") ||
     (query.brandSlugs && query.brandSlugs.length > 0) ||
     (query.attributeFilters && Object.keys(query.attributeFilters).length > 0) ||
     query.minPrice !== undefined ||
@@ -99,7 +99,7 @@ async function CategoryContent({
   const result = await catalogService.list(query, await getRequestPricing());
   const basePath = `/kategori/${category.slug}`;
   const hasFilters = Boolean(
-    (query.sort && query.sort !== "newest") ||
+    (query.sort && query.sort !== "manual") ||
       (query.brandSlugs && query.brandSlugs.length > 0) ||
       (query.attributeFilters &&
         Object.keys(query.attributeFilters).length > 0) ||

@@ -1,11 +1,19 @@
-export type SortOption = "newest" | "price-asc" | "price-desc" | "name";
+export type SortOption =
+  | "manual"
+  | "newest"
+  | "price-asc"
+  | "price-desc"
+  | "name";
 
 export const SORT_OPTIONS: readonly SortOption[] = [
+  "manual",
   "newest",
   "price-asc",
   "price-desc",
   "name",
 ];
+
+export const DEFAULT_SORT: SortOption = "manual";
 
 export const DEFAULT_PAGE_SIZE = 24;
 

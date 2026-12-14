@@ -25,7 +25,7 @@ export async function liveSearchAction(term: string): Promise<LiveSearchResult> 
       search: query,
       brandSlugs: [],
       attributeFilters: {},
-      sort: "newest",
+      sort: "manual",
       page: 1,
       pageSize: 5,
     },

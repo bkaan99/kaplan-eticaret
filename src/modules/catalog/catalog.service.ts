@@ -64,8 +64,13 @@ export function sortListing(
     case "name":
       return copy.sort((a, b) => a.name.localeCompare(b.name, "tr"));
     case "newest":
-    default:
       return copy.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    case "manual":
+    default:
+      return copy.sort(
+        (a, b) =>
+          a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, "tr"),
+      );
   }
 }
 

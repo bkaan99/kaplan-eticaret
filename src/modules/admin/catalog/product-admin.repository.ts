@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   exists,
+  max,
   ne,
   inArray,
   notInArray,
@@ -30,6 +31,8 @@ import {
 } from "@/db";
 import type { SQL } from "drizzle-orm";
 import type { ProductInput } from "./product.schema";
+import { assignSortSlots } from "./product-sort";
+import { ValidationError } from "@/shared/errors";
 
 export interface ProductListQuery {
   search?: string;
@@ -120,8 +123,19 @@ export interface FormReferences {
   }[];
 }
 
+export interface SortableProduct {
+  id: string;
+  name: string;
+  status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  categoryName: string;
+  imageUrl: string | null;
+  sortOrder: number;
+}
+
 export interface ProductAdminRepository {
   list(query: ProductListQuery): Promise<ProductListResult>;
+  listForSort(categoryId?: string): Promise<SortableProduct[]>;
+  saveOrder(categoryId: string | null, ids: string[]): Promise<void>;
   /** Arama/kategori koşuluna uyan ürünlerin yayın durumuna göre sayısı */
   countByStatus(
     query: Pick<ProductListQuery, "search" | "categoryId">,
@@ -213,6 +227,62 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
       .where(this.filterWhere(db, query))
       .groupBy(product.status);
     return Object.fromEntries(rows.map((row) => [row.status, row.n]));
+  }
+
+  async listForSort(categoryId?: string): Promise<SortableProduct[]> {
+    const rows = await this.db().query.product.findMany({
+      where: categoryId ? eq(product.categoryId, categoryId) : undefined,
+      orderBy: [asc(product.sortOrder), asc(product.name)],
+      columns: { id: true, name: true, status: true, sortOrder: true },
+      with: {
+        category: { columns: { name: true } },
+        images: {
+          orderBy: (image, { asc: orderAsc }) => orderAsc(image.position),
+          limit: 1,
+          columns: { url: true },
+        },
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      categoryName: row.category.name,
+      imageUrl: row.images[0]?.url ?? null,
+      sortOrder: row.sortOrder,
+    }));
+  }
+
+  async saveOrder(categoryId: string | null, ids: string[]): Promise<void> {
+    const db = this.db();
+    const rows = await db
+      .select({ id: product.id, sortOrder: product.sortOrder })
+      .from(product)
+      .where(categoryId ? eq(product.categoryId, categoryId) : undefined);
+
+    const current = new Set(rows.map((row) => row.id));
+    const unique = new Set(ids);
+    if (
+      ids.length !== current.size ||
+      unique.size !== ids.length ||
+      ids.some((id) => !current.has(id))
+    ) {
+      throw new ValidationError(
+        "Ürün listesi değişmiş, sayfayı yenileyip tekrar deneyin",
+      );
+    }
+
+    const slots = assignSortSlots(rows.map((row) => row.sortOrder));
+    await runBatch(
+      db,
+      ids.map((id, index) =>
+        db
+          .update(product)
+          .set({ sortOrder: slots[index]! })
+          .where(eq(product.id, id)),
+      ),
+    );
   }
 
   async list(query: ProductListQuery): Promise<ProductListResult> {
@@ -451,9 +521,15 @@ export class D1ProductAdminRepository implements ProductAdminRepository {
   async create(input: ProductInput, slug: string): Promise<string> {
     const db = this.db();
     const id = newId();
+    const [tail] = await db
+      .select({ value: max(product.sortOrder) })
+      .from(product);
+    const sortOrder = (tail?.value ?? -1) + 1;
     // Ürün, öznitelikler, seçenekler, varyantlar ve görseller tek batch'te (atomik): yarım ürün kalmaz.
     await runBatch(db, [
-      db.insert(product).values({ id, ...this.productFields(input, slug) }),
+      db
+        .insert(product)
+        .values({ id, ...this.productFields(input, slug), sortOrder }),
       ...this.attributeOps(db, id, input),
       ...this.syncOps(db, id, input, []),
     ]);

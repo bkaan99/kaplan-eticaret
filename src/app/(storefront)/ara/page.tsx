@@ -16,7 +16,7 @@ export async function generateMetadata({
   const query = parseListQuery(await searchParams);
   const isSearch = Boolean(query.search && query.search.trim().length > 0);
   const hasFilters = Boolean(
-    (query.sort && query.sort !== "newest") ||
+    (query.sort && query.sort !== "manual") ||
     (query.brandSlugs && query.brandSlugs.length > 0) ||
     (query.attributeFilters && Object.keys(query.attributeFilters).length > 0) ||
     query.minPrice !== undefined ||

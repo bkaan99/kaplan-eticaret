@@ -435,4 +435,21 @@ describe("D1ProductAdminRepository", () => {
       );
     });
   });
+
+  it("kategori ürün sırasını kaydeder ve listeyi o sırayla döndürür", async () => {
+    const first = await repo.create(build(), `sira-${tag}-a`);
+    const second = await repo.create(build(), `sira-${tag}-b`);
+    const listed = await repo.listForSort(categoryId);
+    const ids = listed.map((item) => item.id);
+    expect(ids.indexOf(second)).toBeGreaterThan(ids.indexOf(first));
+
+    const reordered = [
+      second,
+      first,
+      ...ids.filter((id) => id !== first && id !== second),
+    ];
+    await repo.saveOrder(categoryId, reordered);
+    const after = await repo.listForSort(categoryId);
+    expect(after.map((item) => item.id).slice(0, 2)).toEqual([second, first]);
+  });
 });
