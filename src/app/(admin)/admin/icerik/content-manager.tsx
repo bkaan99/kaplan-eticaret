@@ -39,7 +39,7 @@ export function ContentManager({
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <span>🖼️ Vitrin Bannerları</span>
+          <span>🖼️ Ana Sayfa Bannerları</span>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
             {banners.length}
           </span>

@@ -81,6 +81,52 @@ export function containsText(column: SQLWrapper, value: string): SQL {
   return sql`(${sql.join(variants.map(like), sql` OR `)})`;
 }
 
+/** Türkçe harfleri ASCII karşılığına indirip küçültür ("Turşu" → "tursu"). */
+const TURKISH_FOLD: ReadonlyArray<readonly [string, string]> = [
+  ["ş", "s"],
+  ["Ş", "s"],
+  ["ı", "i"],
+  ["İ", "i"],
+  ["ğ", "g"],
+  ["Ğ", "g"],
+  ["ü", "u"],
+  ["Ü", "u"],
+  ["ö", "o"],
+  ["Ö", "o"],
+  ["ç", "c"],
+  ["Ç", "c"],
+];
+
+export function foldText(value: string): string {
+  let out = value;
+  for (const [from, to] of TURKISH_FOLD) out = out.split(from).join(to);
+  return out.toLowerCase();
+}
+
+/**
+ * Esnek metin araması: sorgudaki her kelime sütunda (Türkçe harf ve büyük/küçük
+ * harf farkı gözetmeden) geçmelidir; kelime sırası önemsizdir.
+ * "tursu salatalik" → "Ev Usulü Salatalık Turşusu" ile eşleşir.
+ */
+export function matchesWords(column: SQLWrapper, value: string): SQL | null {
+  // En fazla 6 kelime: D1 sorgu başına bağlı parametre sayısını sınırlar.
+  const words = foldText(value).split(/\s+/).filter(Boolean).slice(0, 6);
+  if (words.length === 0) return null;
+  // Harf eşlemesi sabit olduğu için parametre yerine SQL'e gömülür.
+  let folded: SQL = sql`${column}`;
+  for (const [from, to] of TURKISH_FOLD) {
+    folded = sql`replace(${folded}, ${sql.raw(`'${from}'`)}, ${sql.raw(`'${to}'`)})`;
+  }
+  const target = sql`lower(${folded})`;
+  return sql.join(
+    words.map((word) => {
+      const escaped = word.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+      return sql`${target} LIKE ${`%${escaped}%`} ESCAPE '\\'`;
+    }),
+    sql` AND `,
+  );
+}
+
 /** `COUNT(*)` kısayolu: tablodaki (isteğe bağlı koşula uyan) satır sayısı. */
 export async function countWhere(
   db: Db,

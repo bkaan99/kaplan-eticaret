@@ -84,6 +84,7 @@ export class ContentService {
       "Banner",
       savedId,
       {
+        placement: parsed.data.placement,
         title: parsed.data.title,
         active: parsed.data.isActive,
       },

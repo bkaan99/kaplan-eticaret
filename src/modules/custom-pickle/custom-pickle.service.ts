@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { AuditLogger } from "@/shared/audit";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/errors";
 import { toDecimal } from "@/shared/money";
+import { requiredBrine } from "./custom-pickle.brine";
 import { ingredientExtra } from "./custom-pickle.pricing";
 import { availableQuantity } from "../catalog/availability";
 import type { PriceResolver, PricingContext } from "../catalog/pricing";
@@ -302,6 +303,13 @@ export class CustomPickleService
     ) {
       throw new ValidationError("Seçtiğiniz acılık seçeneği mevcut değil");
     }
+    // Suyu boyayan malzeme (ör. pancar) bidondaysa su rengi ona kilitlidir.
+    const lockedBrine = requiredBrine(active, options.brines);
+    if (lockedBrine && input.brine !== lockedBrine.key) {
+      throw new ValidationError(
+        `Seçtiğiniz malzeme suyu boyadığı için salamura "${lockedBrine.label}" olmalıdır`,
+      );
+    }
 
     const customization: StoredCustomization = {
       kind: "custom-pickle",
@@ -406,12 +414,7 @@ export class CustomPickleService
           id: item.id,
           name: item.name,
           share,
-          extra: ingredientExtra(
-            item.pricePerKg,
-            weightGram,
-            share,
-            jarPrice,
-          ),
+          extra: ingredientExtra(item.pricePerKg, weightGram, share, jarPrice),
         };
       });
       const extra = priced.reduce(

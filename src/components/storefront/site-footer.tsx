@@ -273,9 +273,6 @@ export function SiteFooter() {
               <span className="text-xs font-bold text-white sm:text-sm">
                 Kırılmaz Ambalaj
               </span>
-              <span className="text-[11px] text-white/70 sm:text-xs">
-                Özel hava yastıklı koli
-              </span>
             </div>
           </div>
           <div className="flex items-center gap-3">

@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/storefront/breadcrumbs";
-import { FilterPanel } from "@/components/storefront/filter-panel";
+import {
+  FilterPanel,
+  hasVisibleFilters,
+} from "@/components/storefront/filter-panel";
 import { JsonLd } from "@/components/storefront/json-ld";
 import { MobileFilterDrawer } from "@/components/storefront/mobile-filter-drawer";
 import { Pagination } from "@/components/storefront/pagination";
@@ -15,7 +18,12 @@ import type {
   CategoryBreadcrumb,
   CategoryNode,
 } from "@/modules/catalog/catalog.types";
-import { parseListQuery, toSearchString } from "@/modules/catalog/query-params";
+import {
+  applyListingFilterSettings,
+  parseListQuery,
+  toSearchString,
+} from "@/modules/catalog/query-params";
+import { getCachedListingFilterSettings } from "@/modules/settings/cached";
 import { absoluteUrl } from "@/shared/site-url";
 
 export async function generateMetadata({
@@ -32,7 +40,8 @@ export async function generateMetadata({
   const hasFilters = Boolean(
     (query.sort && query.sort !== "manual") ||
     (query.brandSlugs && query.brandSlugs.length > 0) ||
-    (query.attributeFilters && Object.keys(query.attributeFilters).length > 0) ||
+    (query.attributeFilters &&
+      Object.keys(query.attributeFilters).length > 0) ||
     query.minPrice !== undefined ||
     query.maxPrice !== undefined,
   );
@@ -59,9 +68,10 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: absoluteUrl(canonicalPath) },
-    robots: hasFilters || page > 1
-      ? { index: false, follow: true }
-      : { index: true, follow: true },
+    robots:
+      hasFilters || page > 1
+        ? { index: false, follow: true }
+        : { index: true, follow: true },
     openGraph: {
       title,
       description,
@@ -93,22 +103,30 @@ async function CategoryContent({
   breadcrumbs: CategoryBreadcrumb[];
   searchParams: PageProps<"/kategori/[slug]">["searchParams"];
 }) {
-  const query = parseListQuery(await searchParams, {
-    categorySlug: category.slug,
-  });
+  const filterSettings = await getCachedListingFilterSettings();
+  const query = applyListingFilterSettings(
+    parseListQuery(await searchParams, {
+      categorySlug: category.slug,
+    }),
+    filterSettings,
+  );
   const result = await catalogService.list(query, await getRequestPricing());
+  const showFilters = hasVisibleFilters(
+    result.attributeFacets,
+    result.brandFacet,
+    filterSettings,
+  );
   const basePath = `/kategori/${category.slug}`;
   const hasFilters = Boolean(
     (query.sort && query.sort !== "manual") ||
-      (query.brandSlugs && query.brandSlugs.length > 0) ||
-      (query.attributeFilters &&
-        Object.keys(query.attributeFilters).length > 0) ||
-      query.minPrice !== undefined ||
-      query.maxPrice !== undefined,
+    (query.brandSlugs && query.brandSlugs.length > 0) ||
+    (query.attributeFilters &&
+      Object.keys(query.attributeFilters).length > 0) ||
+    query.minPrice !== undefined ||
+    query.maxPrice !== undefined,
   );
   const page = query.page ?? 1;
-  const showItemList =
-    !hasFilters && page === 1 && result.items.length > 0;
+  const showItemList = !hasFilters && page === 1 && result.items.length > 0;
 
   const crumbs = [
     { name: "Ana sayfa", href: "/" },
@@ -167,26 +185,36 @@ async function CategoryContent({
         ) : null}
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="hidden lg:block" aria-label="Filtreler">
-          <FilterPanel
-            action={basePath}
-            query={query}
-            attributeFacets={result.attributeFacets}
-            brandFacet={result.brandFacet}
-          />
-        </aside>
+      <div
+        className={`grid gap-8 ${showFilters ? "lg:grid-cols-[240px_1fr]" : ""}`}
+      >
+        {showFilters ? (
+          <aside className="hidden lg:block" aria-label="Filtreler">
+            <FilterPanel
+              action={basePath}
+              query={query}
+              attributeFacets={result.attributeFacets}
+              brandFacet={result.brandFacet}
+              showBrand={filterSettings.brand}
+              showPrice={filterSettings.price}
+            />
+          </aside>
+        ) : null}
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <MobileFilterDrawer>
-                <FilterPanel
-                  action={basePath}
-                  query={query}
-                  attributeFacets={result.attributeFacets}
-                  brandFacet={result.brandFacet}
-                />
-              </MobileFilterDrawer>
+              {showFilters ? (
+                <MobileFilterDrawer>
+                  <FilterPanel
+                    action={basePath}
+                    query={query}
+                    attributeFacets={result.attributeFacets}
+                    brandFacet={result.brandFacet}
+                    showBrand={filterSettings.brand}
+                    showPrice={filterSettings.price}
+                  />
+                </MobileFilterDrawer>
+              ) : null}
               <p className="text-sm text-muted-foreground">
                 {result.total} ürün
               </p>

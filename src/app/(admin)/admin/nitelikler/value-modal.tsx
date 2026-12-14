@@ -142,11 +142,7 @@ export function AttributeValueModal({
               Vazgeç
             </Button>
             <Button type="submit" disabled={pending || !value.trim()}>
-              {pending
-                ? "Kaydediliyor…"
-                : editingValue
-                  ? "Güncelle"
-                  : "Ekle"}
+              {pending ? "Kaydediliyor…" : editingValue ? "Güncelle" : "Ekle"}
             </Button>
           </div>
         </form>

@@ -347,9 +347,7 @@ export function AttributeManager({
                     <Button
                       size="sm"
                       variant="ghost"
-                      disabled={
-                        brandRunner.pending || brand.productCount > 0
-                      }
+                      disabled={brandRunner.pending || brand.productCount > 0}
                       onClick={() => {
                         if (
                           window.confirm(

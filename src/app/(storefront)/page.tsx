@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BannerGrid } from "@/components/storefront/banner-grid";
 import { ProductGrid } from "@/components/storefront/product-grid";
-import { HeroSlider } from "@/components/storefront/hero-slider";
+import { HomeHero } from "@/components/storefront/home-hero";
 import { JsonLd } from "@/components/storefront/json-ld";
 import { ArrowRightIcon } from "@/components/storefront/icons";
 import { siteConfig } from "@/config/site.config";
@@ -487,7 +487,7 @@ export default function HomePage() {
         <SiteJsonLd />
       </Suspense>
 
-      <HeroSlider />
+      <HomeHero />
 
       <section className="flex flex-col gap-6">
         <SectionHeading

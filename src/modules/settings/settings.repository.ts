@@ -2,11 +2,13 @@ import { eq } from "drizzle-orm";
 import { setting, type Db } from "@/db";
 import type {
   ContactSettingsInput,
+  ListingFilterSettingsInput,
   ShippingSettingsInput,
 } from "./settings.schema";
 
 export const CONTACT_SETTINGS_KEY = "contact_settings";
 export const SHIPPING_SETTINGS_KEY = "shipping_settings";
+export const LISTING_FILTER_SETTINGS_KEY = "listing_filter_settings";
 
 export interface SettingsRepository {
   /** Ham kayıt; yoksa null. */
@@ -14,6 +16,8 @@ export interface SettingsRepository {
   saveContactSettings(value: ContactSettingsInput): Promise<void>;
   getShippingSettingsRaw(): Promise<Partial<ShippingSettingsInput> | null>;
   saveShippingSettings(value: ShippingSettingsInput): Promise<void>;
+  getListingFilterSettingsRaw(): Promise<Partial<ListingFilterSettingsInput> | null>;
+  saveListingFilterSettings(value: ListingFilterSettingsInput): Promise<void>;
 }
 
 export class D1SettingsRepository implements SettingsRepository {
@@ -49,7 +53,9 @@ export class D1SettingsRepository implements SettingsRepository {
   }
 
   async getContactSettingsRaw(): Promise<Partial<ContactSettingsInput> | null> {
-    return (await this.getJsonRaw(CONTACT_SETTINGS_KEY)) as Partial<ContactSettingsInput> | null;
+    return (await this.getJsonRaw(
+      CONTACT_SETTINGS_KEY,
+    )) as Partial<ContactSettingsInput> | null;
   }
 
   async saveContactSettings(value: ContactSettingsInput): Promise<void> {
@@ -57,10 +63,24 @@ export class D1SettingsRepository implements SettingsRepository {
   }
 
   async getShippingSettingsRaw(): Promise<Partial<ShippingSettingsInput> | null> {
-    return (await this.getJsonRaw(SHIPPING_SETTINGS_KEY)) as Partial<ShippingSettingsInput> | null;
+    return (await this.getJsonRaw(
+      SHIPPING_SETTINGS_KEY,
+    )) as Partial<ShippingSettingsInput> | null;
   }
 
   async saveShippingSettings(value: ShippingSettingsInput): Promise<void> {
     await this.saveJson(SHIPPING_SETTINGS_KEY, value);
+  }
+
+  async getListingFilterSettingsRaw(): Promise<Partial<ListingFilterSettingsInput> | null> {
+    return (await this.getJsonRaw(
+      LISTING_FILTER_SETTINGS_KEY,
+    )) as Partial<ListingFilterSettingsInput> | null;
+  }
+
+  async saveListingFilterSettings(
+    value: ListingFilterSettingsInput,
+  ): Promise<void> {
+    await this.saveJson(LISTING_FILTER_SETTINGS_KEY, value);
   }
 }

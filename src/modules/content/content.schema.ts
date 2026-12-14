@@ -28,14 +28,23 @@ const safeUrl = (message: string) =>
     .trim()
     .refine((value) => /^(https?:\/\/|\/(?!\/))/.test(value), message);
 
+const optionalLink = optionalText(500).refine(
+  (value) => value === null || /^(https?:\/\/|\/(?!\/))/.test(value),
+  "Bağlantı http(s) veya / ile başlamalı",
+);
+
 export const bannerInputSchema = z
   .object({
+    placement: z.enum(["HERO", "PROMO"]).default("PROMO"),
     title: z.string().trim().min(1, "Başlık zorunlu").max(120),
+    highlight: optionalText(120),
+    eyebrow: optionalText(80),
+    description: optionalText(400),
     imageUrl: safeUrl("Görsel adresi http(s) veya / ile başlamalı"),
-    linkUrl: optionalText(500).refine(
-      (value) => value === null || /^(https?:\/\/|\/(?!\/))/.test(value),
-      "Bağlantı http(s) veya / ile başlamalı",
-    ),
+    linkUrl: optionalLink,
+    ctaLabel: optionalText(40),
+    secondaryLinkUrl: optionalLink,
+    secondaryCtaLabel: optionalText(40),
     sortOrder: z.coerce.number().int().min(0).max(999).default(0),
     startsAt: optionalDate,
     endsAt: optionalDate,
@@ -45,7 +54,15 @@ export const bannerInputSchema = z
     (banner) =>
       !banner.startsAt || !banner.endsAt || banner.endsAt > banner.startsAt,
     { path: ["endsAt"], message: "Bitiş tarihi başlangıçtan sonra olmalı" },
-  );
+  )
+  .refine((banner) => !banner.ctaLabel || banner.linkUrl, {
+    path: ["linkUrl"],
+    message: "Buton yazısı için bir bağlantı girin",
+  })
+  .refine((banner) => !banner.secondaryCtaLabel || banner.secondaryLinkUrl, {
+    path: ["secondaryLinkUrl"],
+    message: "İkinci buton yazısı için bir bağlantı girin",
+  });
 export type BannerInput = z.infer<typeof bannerInputSchema>;
 
 export const pageInputSchema = z.object({

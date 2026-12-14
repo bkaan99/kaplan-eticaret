@@ -60,3 +60,11 @@ export const contactSettingsSchema = z.object({
 });
 
 export type ContactSettingsInput = z.infer<typeof contactSettingsSchema>;
+
+export const listingFilterSettingsSchema = z.object({
+  brand: z.boolean(),
+  price: z.boolean(),
+});
+export type ListingFilterSettingsInput = z.infer<
+  typeof listingFilterSettingsSchema
+>;

@@ -70,7 +70,8 @@ export function toSearchString(
   const params = new URLSearchParams();
 
   if (query.search) params.set("q", query.search);
-  if (query.sort && query.sort !== DEFAULT_SORT) params.set("sirala", query.sort);
+  if (query.sort && query.sort !== DEFAULT_SORT)
+    params.set("sirala", query.sort);
   if (query.brandSlugs?.length) params.set("marka", query.brandSlugs.join(","));
   if (query.minPrice !== undefined) {
     params.set("fiyat-min", String(query.minPrice));
@@ -88,4 +89,20 @@ export function toSearchString(
 
   const text = params.toString();
   return text ? `?${text}` : "";
+}
+
+/**
+ * Panelden kapatılan marka / fiyat filtreleri adresten gelse de uygulanmaz.
+ * (Nitelik filtreleri nitelik başına "vitrin filtresi" ayarıyla sorguda elenir.)
+ */
+export function applyListingFilterSettings(
+  query: ProductListQuery,
+  settings: { brand: boolean; price: boolean },
+): ProductListQuery {
+  return {
+    ...query,
+    brandSlugs: settings.brand ? query.brandSlugs : [],
+    minPrice: settings.price ? query.minPrice : undefined,
+    maxPrice: settings.price ? query.maxPrice : undefined,
+  };
 }

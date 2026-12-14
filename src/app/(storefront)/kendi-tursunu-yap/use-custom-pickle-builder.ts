@@ -153,6 +153,13 @@ export function useCustomPickleBuilder(
     brine === "RED" ? 1 : 0,
   );
   const mixText = mixNote(vegetables, shares);
+  const lockedBrine = requiredBrine(chosen, brines);
+  const lockedBy = lockedBrine
+    ? chosen
+        .filter((item) => item.brineKey === lockedBrine.key)
+        .map((item) => item.name)
+        .join(", ")
+    : "";
 
   /** Seçimi uygular; sebze oranları verilmediyse eşit dağıtılır. */
   function applySelection(ids: string[], nextShares?: PickleShares) {
@@ -211,7 +218,7 @@ export function useCustomPickleBuilder(
         .map((item) => item.name)
         .join(", ");
       setMessage({
-        text: `${names || "Seçtiğiniz malzeme"} suyu boyadığı için salamura "${raised.label}" olarak ayarlandı. Dilerseniz değiştirebilirsiniz.`,
+        text: `${names || "Seçtiğiniz malzeme"} suyu boyadığı için salamura "${raised.label}" olarak ayarlandı. Bu malzeme bidondayken su rengi değiştirilemez.`,
         error: false,
       });
     }
@@ -224,8 +231,17 @@ export function useCustomPickleBuilder(
   }
 
   function setBrine(key: string) {
+    // Suyu boyayan malzeme (ör. pancar) bidondayken su rengi kilitlidir.
+    if (lockedBrine && key !== lockedBrine.key) {
+      setMessage({
+        text: `${lockedBy} suyu boyadığı için salamura "${lockedBrine.label}" kalmalı. Rengi değiştirmek için önce bu malzemeyi çıkarın.`,
+        error: false,
+      });
+      return;
+    }
     setBrineState(key);
-    setAutoBrine(null);
+    // Kilitli renkte otomatik kaydı korur: malzeme çıkınca önceki renge dönülür.
+    if (!lockedBrine) setAutoBrine(null);
   }
 
   function selectSize(nextVariantId: string) {
@@ -252,10 +268,7 @@ export function useCustomPickleBuilder(
         isVegetable ? undefined : shares,
       );
     } else if (!full) {
-      applySelection(
-        [...selected, id],
-        isVegetable ? undefined : shares,
-      );
+      applySelection([...selected, id], isVegetable ? undefined : shares);
     }
   }
 
@@ -401,6 +414,8 @@ export function useCustomPickleBuilder(
     activeSpice,
     brine,
     setBrine,
+    lockedBrine,
+    lockedBy,
     spice,
     setSpice,
     note,

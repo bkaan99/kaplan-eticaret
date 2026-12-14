@@ -6,8 +6,10 @@ import { AdminLoading } from "@/components/admin/admin-list";
 import { PageHeader } from "@/components/admin/page-header";
 import { getTaxonomyService } from "@/modules/admin/container";
 import { adminPage } from "@/modules/admin/guard";
+import { settingsService } from "@/modules/settings/container";
 import { PERMISSIONS } from "@/shared/permissions";
 import { AttributeManager } from "./attribute-manager";
+import { ListingFilterCard } from "./listing-filter-card";
 
 export const metadata: Metadata = { title: "Nitelikler ve Markalar" };
 
@@ -16,29 +18,38 @@ async function AttributesContent() {
   if (!user) return <AccessDenied />;
 
   const service = getTaxonomyService();
-  const [attributes, brands] = await Promise.all([
+  const [attributes, brands, filterSettings] = await Promise.all([
     service.listAttributes(),
     service.listBrands(),
+    settingsService.getListingFilterSettings(),
   ]);
 
   return (
-    <AttributeManager
-      attributes={attributes.map((attribute) => ({
-        id: attribute.id,
-        name: attribute.name,
-        isFilterable: attribute.isFilterable,
-        values: attribute.values.map((value) => ({
-          id: value.id,
-          value: value.value,
-          productCount: value.productCount,
-        })),
-      }))}
-      brands={brands.map((brand) => ({
-        id: brand.id,
-        name: brand.name,
-        productCount: brand.productCount,
-      }))}
-    />
+    <>
+      <ListingFilterCard
+        initial={filterSettings}
+        filterableAttributes={attributes
+          .filter((attribute) => attribute.isFilterable)
+          .map((attribute) => attribute.name)}
+      />
+      <AttributeManager
+        attributes={attributes.map((attribute) => ({
+          id: attribute.id,
+          name: attribute.name,
+          isFilterable: attribute.isFilterable,
+          values: attribute.values.map((value) => ({
+            id: value.id,
+            value: value.value,
+            productCount: value.productCount,
+          })),
+        }))}
+        brands={brands.map((brand) => ({
+          id: brand.id,
+          name: brand.name,
+          productCount: brand.productCount,
+        }))}
+      />
+    </>
   );
 }
 

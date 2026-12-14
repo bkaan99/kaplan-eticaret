@@ -15,6 +15,8 @@ function emptyRepo(
     saveContactSettings: async () => undefined,
     getShippingSettingsRaw: async () => null,
     saveShippingSettings: async () => undefined,
+    getListingFilterSettingsRaw: async () => null,
+    saveListingFilterSettings: async () => undefined,
     ...overrides,
   };
 }
@@ -114,6 +116,41 @@ describe("SettingsService", () => {
         { freeShippingThreshold: -5, flatRate: 10 },
         { userId: "admin-1" },
       ),
+    ).rejects.toThrow(ValidationError);
+  });
+});
+
+describe("SettingsService listing filters", () => {
+  const actor = { userId: "admin", ip: null };
+
+  it("kayıt yoksa marka ve fiyat filtreleri açıktır", async () => {
+    const service = new SettingsService(emptyRepo());
+    expect(await service.getListingFilterSettings()).toEqual({
+      brand: true,
+      price: true,
+    });
+  });
+
+  it("kaydedilen ayarı döndürür, geçersiz girdiyi reddeder", async () => {
+    let stored: { brand: boolean; price: boolean } | null = null;
+    const service = new SettingsService(
+      emptyRepo({
+        getListingFilterSettingsRaw: async () => stored,
+        saveListingFilterSettings: async (value) => {
+          stored = value;
+        },
+      }),
+    );
+    await service.saveListingFilterSettings(
+      { brand: false, price: true },
+      actor,
+    );
+    expect(await service.getListingFilterSettings()).toEqual({
+      brand: false,
+      price: true,
+    });
+    await expect(
+      service.saveListingFilterSettings({ brand: "evet" }, actor),
     ).rejects.toThrow(ValidationError);
   });
 });

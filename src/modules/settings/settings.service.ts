@@ -6,12 +6,17 @@ import type { Actor, AuditLogger } from "@/shared/audit";
 import type { ShippingConfig } from "@/modules/checkout/shipping";
 import {
   contactSettingsSchema,
+  listingFilterSettingsSchema,
   shippingSettingsSchema,
   type ContactSettingsInput,
   type ShippingSettingsInput,
 } from "./settings.schema";
 import type { SettingsRepository } from "./settings.repository";
-import type { ContactSettings, ShippingSettings } from "./settings.types";
+import type {
+  ContactSettings,
+  ListingFilterSettings,
+  ShippingSettings,
+} from "./settings.types";
 
 const DEFAULT_ADDRESS = "Çubuk, Ankara / Türkiye";
 
@@ -107,6 +112,32 @@ export class SettingsService {
       withActor(actor, {
         action: "settings.shipping.update",
         entityType: "ShippingSettings",
+        before,
+        after: parsed.data,
+      }),
+    );
+  }
+
+  /** Varsayılan: tüm filtreler açık (ayar kaydedilmemişse önceki davranış). */
+  async getListingFilterSettings(): Promise<ListingFilterSettings> {
+    const raw = await this.settings.getListingFilterSettingsRaw();
+    return {
+      brand: typeof raw?.brand === "boolean" ? raw.brand : true,
+      price: typeof raw?.price === "boolean" ? raw.price : true,
+    };
+  }
+
+  async saveListingFilterSettings(raw: unknown, actor: Actor): Promise<void> {
+    const parsed = listingFilterSettingsSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new ValidationError("Geçersiz filtre ayarları");
+    }
+    const before = await this.getListingFilterSettings();
+    await this.settings.saveListingFilterSettings(parsed.data);
+    await this.audit?.log(
+      withActor(actor, {
+        action: "settings.listing_filters.update",
+        entityType: "ListingFilterSettings",
         before,
         after: parsed.data,
       }),

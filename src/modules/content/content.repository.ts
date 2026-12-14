@@ -11,11 +11,20 @@ import {
 } from "@/db";
 import type { BannerInput, MenuKey, PageInput } from "./content.schema";
 
+export type BannerPlacement = "HERO" | "PROMO";
+
 export interface BannerView {
   id: string;
+  placement: BannerPlacement;
   title: string;
+  highlight: string | null;
+  eyebrow: string | null;
+  description: string | null;
   imageUrl: string;
   linkUrl: string | null;
+  ctaLabel: string | null;
+  secondaryLinkUrl: string | null;
+  secondaryCtaLabel: string | null;
   sortOrder: number;
   startsAt: Date | null;
   endsAt: Date | null;

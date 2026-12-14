@@ -64,9 +64,7 @@ export default function AdminContentPage() {
           </div>
         }
       />
-      <Suspense
-        fallback={<AdminLoading />}
-      >
+      <Suspense fallback={<AdminLoading />}>
         <ContentContent />
       </Suspense>
     </>

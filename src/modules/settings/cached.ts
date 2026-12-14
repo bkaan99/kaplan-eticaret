@@ -1,7 +1,11 @@
 import { unstable_cache } from "next/cache";
 import type { ShippingConfig } from "@/modules/checkout/shipping";
 import { settingsService } from "./container";
-import type { ContactSettings, ShippingSettings } from "./settings.types";
+import type {
+  ContactSettings,
+  ListingFilterSettings,
+  ShippingSettings,
+} from "./settings.types";
 
 export const getCachedContactSettings: () => Promise<ContactSettings> =
   unstable_cache(
@@ -24,4 +28,12 @@ export const getCachedShippingConfig: () => Promise<ShippingConfig> =
     () => settingsService.getShippingConfig(),
     ["shipping_config_cache"],
     { revalidate: 60, tags: ["settings", "shipping_settings"] },
+  );
+
+/** Kategori ve arama listelerinde hangi filtrelerin gösterileceği (panelden). */
+export const getCachedListingFilterSettings: () => Promise<ListingFilterSettings> =
+  unstable_cache(
+    () => settingsService.getListingFilterSettings(),
+    ["listing_filter_settings_cache"],
+    { revalidate: 60, tags: ["settings", "listing_filter_settings"] },
   );
