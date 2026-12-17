@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { FreeShippingBar } from "@/components/storefront/free-shipping-bar";
 import { Price } from "@/components/storefront/price";
 import { getCurrentCart } from "@/modules/cart/cart.session";
+import { freeShippingProgress } from "@/modules/checkout/shipping";
 import { getCachedShippingSettings } from "@/modules/settings/cached";
+import { roundMoney, toDecimal } from "@/shared/money";
 import { CartLines } from "./cart-lines";
 import { EmptyCart } from "./empty-cart";
 
@@ -22,6 +24,17 @@ async function CartContent() {
   if (cart.lines.length === 0) {
     return <EmptyCart freeShippingThreshold={shipping.freeShippingThreshold} />;
   }
+
+  // Ödeme adımıyla aynı kural: ücretsiz kargo limitinin altında sabit kargo ücreti eklenir.
+  // Kupon/kampanya indirimi ödeme adımında uygulandığı için burası tahmini tutardır.
+  const freeShipping = freeShippingProgress(
+    cart.subtotal,
+    shipping.freeShippingThreshold,
+  ).reached;
+  const shippingFee = freeShipping
+    ? toDecimal(0)
+    : roundMoney(shipping.flatRate);
+  const estimatedTotal = toDecimal(cart.subtotal).plus(shippingFee).toFixed(2);
 
   const checkoutClassName =
     "block rounded-theme bg-primary px-4 py-3 text-center text-primary-foreground";
@@ -41,13 +54,28 @@ async function CartContent() {
           <span>Ara toplam ({cart.itemCount} ürün)</span>
           <Price value={cart.subtotal} currency={cart.currency} />
         </div>
+        <div className="flex items-center justify-between text-sm">
+          <span>Kargo</span>
+          {freeShipping ? (
+            <span className="font-semibold text-emerald-700">Ücretsiz</span>
+          ) : (
+            <Price value={shippingFee.toFixed(2)} currency={cart.currency} />
+          )}
+        </div>
+        <div className="flex items-center justify-between border-t border-border pt-3 text-base font-semibold">
+          <span>Toplam</span>
+          <Price value={estimatedTotal} currency={cart.currency} />
+        </div>
         <p className="text-xs text-muted-foreground">
-          KDV dahildir. Kargo ücreti ödeme adımında hesaplanır; kupon indirimi
-          ücretsiz kargo limitini etkileyebilir.
+          KDV dahildir. Kupon ve kampanya indirimleri ödeme adımında uygulanır;
+          indirim sonrası tutar ücretsiz kargo limitinin altına düşerse kargo
+          ücreti eklenir.
         </p>
         <div className="hidden lg:block">
           {cart.hasIssues ? (
-            <span className={`${checkoutClassName} opacity-50`}>Ödemeye geç</span>
+            <span className={`${checkoutClassName} opacity-50`}>
+              Ödemeye geç
+            </span>
           ) : (
             <Link href="/odeme" className={checkoutClassName}>
               Ödemeye geç
@@ -69,6 +97,16 @@ async function CartContent() {
           <span className="font-semibold">
             <Price value={cart.subtotal} currency={cart.currency} />
           </span>
+        </div>
+        <div className="mb-2 flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Kargo</span>
+          {freeShipping ? (
+            <span className="font-semibold text-emerald-700">Ücretsiz</span>
+          ) : (
+            <span className="font-semibold">
+              <Price value={shippingFee.toFixed(2)} currency={cart.currency} />
+            </span>
+          )}
         </div>
         {cart.hasIssues ? (
           <span className={`${checkoutClassName} opacity-50`}>Ödemeye geç</span>
