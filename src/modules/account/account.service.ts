@@ -105,7 +105,9 @@ export class AccountService {
     const email = input.email.trim().toLowerCase();
     const existing = await this.deps.accounts.findByEmail(email);
     if (existing) {
-      throw new ConflictError("Bu e-posta adresiyle zaten bir hesap var");
+      throw new ConflictError(
+        "Bu e-posta adresiyle zaten bir hesap var. Parolanızı bilmiyorsanız “Şifremi unuttum” ile yeni parola belirleyin.",
+      );
     }
 
     const user = await this.deps.accounts.createCustomer({

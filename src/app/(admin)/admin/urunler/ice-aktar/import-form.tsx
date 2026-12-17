@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -19,7 +19,18 @@ export function ImportForm({
 
   return (
     <div className="flex flex-col gap-6">
-      <form action={action} className="flex flex-col gap-4">
+      <form
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          // `action={...}` React 19'da gönderimden sonra formu sıfırlar; önizlemeden
+          // sonra dosyayı yeniden seçmek gerekmesin diye form elle gönderilir.
+          event.preventDefault();
+          const submitter = (event.nativeEvent as SubmitEvent)
+            .submitter as HTMLButtonElement | null;
+          const data = new FormData(event.currentTarget, submitter);
+          startTransition(() => action(data));
+        }}
+        className="flex flex-col gap-4"
+      >
         <label className="flex flex-col gap-1 text-sm">
           <span>İşlem</span>
           <Select
