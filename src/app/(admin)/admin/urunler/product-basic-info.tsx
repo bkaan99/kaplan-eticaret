@@ -107,18 +107,24 @@ export function ProductBasicInfo({
 
         {/* Durum */}
         <Field label="Yayın Durumu" error={fieldErrors["status"]}>
-          <div className="relative">
-            <Select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as typeof status)}
-              className="h-9.5 text-xs font-semibold"
-            >
-              <option value="ACTIVE">● Yayında (Satışta)</option>
-              <option value="DRAFT">○ Taslak (Gizli)</option>
-              <option value="ARCHIVED">✕ Arşivlendi</option>
-            </Select>
-          </div>
+          <Select
+            value={status}
+            onChange={(e) => setStatus(e.target.value as typeof status)}
+            className="h-9.5 text-xs font-semibold"
+          >
+            <option value="ACTIVE">Yayında (satışta)</option>
+            <option value="DRAFT">Taslak (henüz satışta değil)</option>
+            <option value="ARCHIVED">Satıştan kaldır</option>
+          </Select>
         </Field>
+
+        <p className="sm:col-span-2 -mt-2 text-[12px] leading-relaxed text-slate-500">
+          Ürün silinmez. Satıştan kaldırmak için Yayın Durumu’ndan{" "}
+          <span className="font-semibold text-slate-700">Satıştan kaldır</span>{" "}
+          seçip kaydedin. Vitrinden düşer, eski siparişler durur. Yeniden
+          satmak için{" "}
+          <span className="font-semibold text-slate-700">Yayında</span> seçin.
+        </p>
 
         {/* Kategori */}
         <Field label="Kategori" required error={fieldErrors["categoryId"]}>

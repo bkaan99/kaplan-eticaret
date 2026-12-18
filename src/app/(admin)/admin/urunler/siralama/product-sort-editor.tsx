@@ -11,7 +11,7 @@ import { saveProductOrderAction } from "./actions";
 const STATUS_LABEL: Record<SortableProduct["status"], string> = {
   ACTIVE: "Yayında",
   DRAFT: "Taslak",
-  ARCHIVED: "Arşiv",
+  ARCHIVED: "Satıştan kalktı",
 };
 
 export function ProductSortEditor({
