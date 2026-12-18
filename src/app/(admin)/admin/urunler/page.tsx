@@ -46,7 +46,7 @@ const STATUS: Record<
     dot: "bg-amber-500",
   },
   ARCHIVED: {
-    label: "Arşiv",
+    label: "Satıştan kalktı",
     pill: "bg-slate-100 text-slate-600 ring-slate-200",
     dot: "bg-slate-400",
   },
@@ -226,7 +226,7 @@ async function ProductsContent({
     <>
       <PageHeader
         title="Ürünler"
-        description="Katalog, fiyat, stok ve yayın durumunu yönetin."
+        description="Satıştan kaldırmak için ürünü açın, Yayın Durumu’ndan Satıştan kaldır’ı seçip kaydedin. Ürün silinmez."
         actions={
           <>
             <CsvDownloadLink href="/admin/disa-aktar/urunler" />

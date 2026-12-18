@@ -20,7 +20,7 @@ import { useProductForm } from "./use-product-form";
 const STATUS_LABELS = {
   DRAFT: "Taslak",
   ACTIVE: "Yayında",
-  ARCHIVED: "Arşiv",
+  ARCHIVED: "Satıştan kalktı",
 } as const;
 
 const ICON_PATHS: Record<string, string[]> = {
