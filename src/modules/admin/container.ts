@@ -18,6 +18,8 @@ import { D1AdminOrderRepository } from "./orders/admin-order.repository";
 import { AdminOrderService } from "./orders/admin-order.service";
 import { D1BulkUpdateRepository } from "./import/bulk-update.repository";
 import { BulkUpdateService } from "./import/bulk-update.service";
+import { D1CustomerImportRepository } from "./import/customer-import.repository";
+import { CustomerImportService } from "./import/customer-import.service";
 import { D1ImportRepository } from "./import/import.repository";
 import { ProductImportService } from "./import/product-import.service";
 import { getAccountService } from "../account/container";
@@ -86,6 +88,13 @@ export function getProductImportService(): ProductImportService {
   return new ProductImportService(
     getProductAdminService(),
     new D1ImportRepository(getDb),
+  );
+}
+
+export function getCustomerImportService(): CustomerImportService {
+  return new CustomerImportService(
+    new D1CustomerImportRepository(getDb),
+    getAuditLogger(),
   );
 }
 

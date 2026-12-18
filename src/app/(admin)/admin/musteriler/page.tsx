@@ -376,6 +376,14 @@ export default function AdminCustomersPage({
       <PageHeader
         title="Müşteriler"
         description="Kayıtlı üyeleri, hesap durumlarını ve alışveriş geçmişlerini inceleyin. Segment kartlarıyla hızlı filtreleyin."
+        actions={
+          <Link
+            href="/admin/musteriler/ice-aktar"
+            className="inline-flex h-9 items-center rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 shadow-2xs transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            İçe aktar
+          </Link>
+        }
       />
       <Suspense fallback={<AdminLoading label="Müşteriler yükleniyor..." />}>
         <CustomersContent searchParams={searchParams} />
